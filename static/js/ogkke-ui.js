@@ -55,8 +55,12 @@
   }
 
   function setSchemePreference(choice) {
+    const canPersist =
+      !window.OGKKEConsent ||
+      window.OGKKEConsent.get() === null ||
+      window.OGKKEConsent.hasConsent("preferences");
     try {
-      if (choice === "light" || choice === "dark") {
+      if (canPersist && (choice === "light" || choice === "dark")) {
         localStorage.setItem(STORAGE_KEY, choice);
       } else {
         localStorage.removeItem(STORAGE_KEY);

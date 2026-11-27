@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+
+{% block title %}Aviso Legal · OGKKE{% endblock %}
+
+{% block container %}
+<article class="ogkke-legal-page mx-auto my-3">
+    <nav class="mb-3" aria-label="Navegación legal">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{% url 'aviso_legal' %}" class="btn btn-sm btn-warning fw-semibold" aria-current="page">Aviso Legal</a>
+                <a href="{% url 'politica_privacidad' %}" class="btn btn-sm btn-outline-secondary">Política de Privacidad</a>
+                <a href="{% url 'politica_cookies' %}" class="btn btn-sm btn-outline-secondary">Política de Cookies</a>
+                <a href="{% url 'contacto' %}" class="btn btn-sm btn-outline-secondary">Contacto</a>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-history-back>
+                <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Volver
+            </button>
+        </div>
+    </nav>
+
+    <div class="card shadow-sm">
+        <div class="card-body p-4 p-md-5">
+            <header class="border-bottom pb-3 mb-4">
+                <span class="badge rounded-pill text-bg-secondary mb-2">Cumplimiento LSSI-CE (Ley 34/2002)</span>
+                <h1 class="h2 mb-1 color-texto">Aviso Legal</h1>
+                <p class="text-body-secondary small mb-0">
+                    Información general del sitio web <strong>{{ dominio_actual }}</strong>
+                </p>
+            </header>
+
+            <div class="alert alert-info d-flex align-items-start gap-2 mb-4" role="note">
+                <i class="bi bi-info-circle-fill flex-shrink-0 mt-1" aria-hidden="true"></i>
+                <div>
+                    <strong>Sitio web sin actividad económica:</strong> Esta plataforma tiene carácter exclusivamente informativo, asociativo y divulgativo para la práctica tradicional del Karate-Do Okinawa Goju-Ryu. <strong>No realiza ninguna actividad económica, comercial ni lucrativa</strong>, ni ofrece venta de productos o servicios remunerados.
+                </div>
+            </div>
+
+            <section class="mb-4">
+                <h2 class="h5 color-texto">1. Datos identificativos del titular</h2>
+                <p>
+                    En cumplimiento del deber de información previsto en el artículo 10 de la <strong>Ley 34/2002, de 11 de julio, de Servicios de la Sociedad de la Información y de Comercio Electrónico (LSSI-CE)</strong>, se facilitan los siguientes datos identificativos del titular de este sitio web:
+                </p>
+                <ul class="list-group list-group-flush border rounded-3 mb-3">
+                    <li class="list-group-item bg-transparent"><strong>Titular / Entidad:</strong> {{ titular_nombre }}</li>
+                    {% if current_dojo %}
+                    <li class="list-group-item bg-transparent"><strong>Portal de Dojo afiliado:</strong> Dojo {{ current_dojo.nombre }} ({{ current_dojo.poblacion }}, {{ current_dojo.provincia }})</li>
+                    {% endif %}
+                    <li class="list-group-item bg-transparent"><strong>Dominio:</strong> {{ dominio_actual }}</li>
+                    <li class="list-group-item bg-transparent"><strong>Naturaleza jurídica y económica:</strong> Entidad / proyecto asociativo sin ánimo de lucro y <strong>sin actividad económica</strong>.</li>
+                    <li class="list-group-item bg-transparent"><strong>Correo electrónico de contacto:</strong> <a href="mailto:{{ titular_email }}" class="link-body-emphasis">{{ titular_email }}</a></li>
+                </ul>
+            </section>
+
+            <section class="mb-4">
+                <h2 class="h5 color-texto">2. Objeto y ámbito de aplicación</h2>
+                <p>
+                    El presente Aviso Legal regula el acceso y uso del sitio web <strong>{{ dominio_actual }}</strong>, cuyo propósito es exclusivamente divulgar información sobre la asociación, sus Dojos afiliados, actividades deportivas tradicionales y ofrecer herramientas internas de gestión asociativa a sus miembros autorizados.
+                </p>
+                <p>
+                    Al carecer de finalidad lucrativa y no prestar servicios de la sociedad de la información de carácter oneroso o publicitario, este portal no realiza transacciones comerciales, no muestra publicidad de terceros ni comercializa datos personales.
+                </p>
+            </section>
+
+            <section class="mb-4">
+                <h2 class="h5 color-texto">3. Condiciones de uso</h2>
+                <p>
+                    La persona usuaria se compromete a hacer un uso adecuado, lícito y respetuoso de los contenidos y funcionalidades del sitio web, absteniéndose de emplearlos para actividades ilícitas, contrarias a la buena fe o que puedan dañar, inutilizar o sobrecargar la plataforma.
+                </p>
+                <p>
+                    El acceso a las áreas privadas de gestión está restringido exclusivamente a miembros, instructores y personal autorizado mediante credenciales personales e intransferibles.
+                </p>
+            </section>
+
+            <section class="mb-4">
+                <h2 class="h5 color-texto">4. Propiedad intelectual e industrial</h2>
+                <p>
+                    Los textos, imágenes, logotipos, emblemas de la asociación y de sus Dojos, diseño gráfico y código fuente de este sitio web pertenecen a sus respectivos titulares legítimos y están protegidos por la normativa española y europea de propiedad intelectual e industrial. Queda prohibida su reproducción, distribución o modificación no autorizada con fines comerciales.
+                </p>
+            </section>
+
+            <section class="mb-4">
+                <h2 class="h5 color-texto">5. Protección de datos personales y cookies</h2>
+                <p>
+                    El tratamiento de los datos personales y el uso de cookies se rigen de forma específica por nuestra <a href="{% url 'politica_privacidad' %}" class="link-warning">Política de Privacidad</a> y nuestra <a href="{% url 'politica_cookies' %}" class="link-warning">Política de Cookies</a>, elaboradas conforme al Reglamento (UE) 2016/679 (RGPD), la Ley Orgánica 3/2018 (LOPDGDD) y la LSSI-CE.
+                </p>
+            </section>
+
+            <section class="mb-4">
+                <h2 class="h5 color-texto">6. Exclusión de garantías y responsabilidad</h2>
+                <p>
+                    El titular no se hace responsable de los daños o perjuicios que pudieran derivarse de interferencias, interrupciones, virus informáticos o desconexiones motivadas por causas ajenas a su control, ni del contenido de sitios web externos a los que eventualmente pueda enlazarse con carácter meramente informativo.
+                </p>
+            </section>
+
+            <section>
+                <h2 class="h5 color-texto">7. Legislación aplicable y jurisdicción</h2>
+                <p class="mb-0">
+                    El presente Aviso Legal se rige en todos y cada uno de sus extremos por la legislación española vigente. Para la resolución de cualquier controversia que pudiera surgir en relación con el acceso o uso de este sitio web, las partes se someterán a los Juzgados y Tribunales competentes conforme a Derecho.
+                </p>
+            </section>
+        </div>
+    </div>
+</article>
+{% endblock container %}

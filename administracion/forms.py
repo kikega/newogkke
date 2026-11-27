@@ -657,4 +657,84 @@ class PromocionPrimerDanForm(forms.Form):
     )
 
 
+class ContactoForm(forms.Form):
+    """
+    Formulario público de contacto / solicitud de información.
+    Cumple con RGPD y LOPDGDD mediante casilla de consentimiento explícito obligatoria
+    y campo honeypot accesible contra envíos automatizados (sin cookies de terceros).
+    Los datos se remiten únicamente por correo para atender la consulta y no se almacenan en base de datos.
+    """
+
+    nombre = forms.CharField(
+        label="Nombre y apellidos",
+        max_length=120,
+        required=True,
+        widget=forms.TextInput(attrs={
+            'class': 'form-control',
+            'placeholder': 'Tu nombre completo',
+            'autocomplete': 'name',
+            'enterkeyhint': 'next',
+            'required': True,
+        }),
+    )
+    email = forms.EmailField(
+        label="Correo electrónico",
+        max_length=160,
+        required=True,
+        widget=forms.EmailInput(attrs={
+            'class': 'form-control',
+            'placeholder': 'nombre@ejemplo.com',
+            'autocomplete': 'email',
+            'autocorrect': 'off',
+            'autocapitalize': 'none',
+            'spellcheck': 'false',
+            'enterkeyhint': 'next',
+            'required': True,
+        }),
+    )
+    asunto = forms.CharField(
+        label="Asunto",
+        max_length=160,
+        required=True,
+        widget=forms.TextInput(attrs={
+            'class': 'form-control',
+            'placeholder': 'Ej. Información sobre entrenamientos u horarios',
+            'enterkeyhint': 'next',
+            'required': True,
+        }),
+    )
+    mensaje = forms.CharField(
+        label="Mensaje o solicitud de información",
+        max_length=3000,
+        required=True,
+        widget=forms.Textarea(attrs={
+            'class': 'form-control',
+            'rows': 5,
+            'placeholder': 'Escribe aquí tu consulta...',
+            'required': True,
+        }),
+    )
+    consentimiento_privacidad = forms.BooleanField(
+        label="He leído y acepto la Política de Privacidad y consiento el uso puntual de mis datos únicamente para responder a esta solicitud de información.",
+        required=True,
+        error_messages={
+            'required': "Debes marcar la casilla de consentimiento y aceptar la Política de Privacidad para enviar el formulario.",
+        },
+        widget=forms.CheckboxInput(attrs={
+            'class': 'form-check-input',
+            'required': True,
+        }),
+    )
+    # Campo honeypot antispam invisible para usuarios y lectores de pantalla
+    website = forms.CharField(
+        required=False,
+        widget=forms.TextInput(attrs={
+            'tabindex': '-1',
+            'autocomplete': 'off',
+            'aria-hidden': 'true',
+        }),
+    )
+
+
+
 

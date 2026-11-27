@@ -1,0 +1,157 @@
+<!-- Banner de primera capa de Política de Cookies (LSSI-CE Art. 22.2, RGPD, LOPDGDD y Guía AEPD) -->
+<aside
+    id="ogkkeCookieBanner"
+    class="ogkke-cookie-banner shadow-lg"
+    aria-labelledby="ogkkeCookieBannerTitle"
+    hidden
+>
+    <div class="container">
+        <div class="ogkke-cookie-banner-inner">
+            <div class="ogkke-cookie-banner-copy">
+                <h2 class="h6 mb-1 fw-semibold color-texto" id="ogkkeCookieBannerTitle">
+                    <i class="bi bi-cookie me-1" aria-hidden="true"></i>Uso de cookies y privacidad
+                </h2>
+                <p class="small mb-0">
+                    Este sitio web (OGKKE, sin actividad económica) utiliza únicamente <strong>cookies técnicas estrictamente necesarias</strong> (<code>csrftoken</code> y <code>sessionid</code>) para la seguridad de formularios e inicio de sesión, y almacenamiento local opcional para recordar tus preferencias visuales. <strong>No utilizamos cookies de tracking comercial ni publicitario</strong>; si en algún momento se incorporaran cookies de análisis o seguimiento de usuario, permanecen bloqueadas por defecto y puedes desactivarlas aquí. Consulta nuestra
+                    <a href="{% url 'politica_cookies' %}" class="link-warning fw-medium">Política de Cookies</a> y
+                    <a href="{% url 'politica_privacidad' %}" class="link-warning fw-medium">Política de Privacidad</a>.
+                </p>
+            </div>
+            <div class="ogkke-cookie-banner-actions">
+                <button type="button" class="btn btn-outline-secondary btn-sm fw-semibold" data-cookie-action="reject-optional">
+                    Rechazar no esenciales
+                </button>
+                <button type="button" class="btn btn-outline-warning btn-sm fw-semibold" commandfor="modalConfigCookies" command="show-modal">
+                    Configurar cookies
+                </button>
+                <button type="button" class="btn btn-warning btn-sm fw-semibold" data-cookie-action="accept-all">
+                    Aceptar todas
+                </button>
+            </div>
+        </div>
+    </div>
+</aside>
+
+<!-- Diálogo nativo de segunda capa: configuración granular de cookies -->
+<dialog
+    class="ogkke-dialog ogkke-dialog-lg ogkke-cookie-dialog"
+    id="modalConfigCookies"
+    closedby="any"
+    aria-labelledby="modalConfigCookiesTitle"
+>
+    <div class="ogkke-dialog-header">
+        <h1 class="h5 mb-0 color-texto" id="modalConfigCookiesTitle">
+            <i class="bi bi-sliders me-2" aria-hidden="true"></i>Configuración de Cookies
+        </h1>
+        <button type="button" class="btn-close" commandfor="modalConfigCookies" command="close" aria-label="Cerrar configuración de cookies"></button>
+    </div>
+
+    <div class="ogkke-dialog-body">
+        <p class="small text-body-secondary mb-3">
+            Gestiona qué categorías de cookies y almacenamiento local deseas permitir en este sitio web (sin actividad económica). Puedes modificar o revocar tu decisión en cualquier momento desde el enlace «Configurar cookies» del pie de página.
+            <a href="{% url 'politica_cookies' %}" class="link-warning">Ver Política de Cookies completa</a>.
+        </p>
+
+        <form id="ogkkeCookieConfigForm" class="d-flex flex-column gap-3">
+            <!-- Categoría 1: Técnicas / Estrictamente necesarias -->
+            <div class="ogkke-cookie-category p-3 rounded-3 border">
+                <div class="d-flex justify-content-between align-items-start gap-3">
+                    <div>
+                        <h2 class="h6 mb-1 fw-semibold">
+                            Cookies técnicas y estrictamente necesarias
+                            <span class="badge text-bg-secondary ms-1">Siempre activas</span>
+                        </h2>
+                        <p class="small text-body-secondary mb-2">
+                            Imprescindibles para la seguridad y funcionamiento básico del sitio (exentas de consentimiento según el Art. 22.2 LSSI-CE).
+                        </p>
+                    </div>
+                    <div class="ogkke-switch-wrap flex-shrink-0">
+                        <input
+                            type="checkbox"
+                            switch
+                            id="cookieToggleNecessary"
+                            name="necessary"
+                            checked
+                            disabled
+                            aria-label="Cookies técnicas y estrictamente necesarias (siempre activas)"
+                        >
+                    </div>
+                </div>
+                <ul class="small text-body-secondary mb-0 ps-3">
+                    <li><code>csrftoken</code> (Propia · 1 año): Protección anti-CSRF en formularios.</li>
+                    <li><code>sessionid</code> (Propia · Sesión / 2 semanas): Mantenimiento de sesión autenticada.</li>
+                    <li><code>ogkke_cookie_consent</code> (Propia · 12 meses): Guarda tu elección sobre cookies.</li>
+                </ul>
+            </div>
+
+            <!-- Categoría 2: Preferencias de interfaz -->
+            <div class="ogkke-cookie-category p-3 rounded-3 border">
+                <div class="d-flex justify-content-between align-items-start gap-3">
+                    <div>
+                        <label class="h6 mb-1 fw-semibold d-block cursor-pointer" for="cookieTogglePreferences">
+                            Preferencias de interfaz (Propias)
+                        </label>
+                        <p class="small text-body-secondary mb-2">
+                            Permiten recordar tu tema visual (claro/oscuro) y el número de filas por página en tablas sin enviar datos a terceros. Si las desactivas, se eliminarán del navegador.
+                        </p>
+                    </div>
+                    <div class="ogkke-switch-wrap flex-shrink-0">
+                        <input
+                            type="checkbox"
+                            switch
+                            id="cookieTogglePreferences"
+                            name="preferences"
+                        >
+                    </div>
+                </div>
+                <ul class="small text-body-secondary mb-0 ps-3">
+                    <li><code>color-scheme</code> (Propia · localStorage): Tema claro, oscuro o del sistema.</li>
+                    <li><code>ogkke_table_page_size</code> (Propia · sessionStorage): Filas por página en tablas.</li>
+                </ul>
+            </div>
+
+            <!-- Categoría 3: Análisis y tracking comercial o de usuario -->
+            <div class="ogkke-cookie-category p-3 rounded-3 border">
+                <div class="d-flex justify-content-between align-items-start gap-3">
+                    <div>
+                        <label class="h6 mb-1 fw-semibold d-block cursor-pointer" for="cookieToggleTracking">
+                            Análisis y tracking comercial o de usuario
+                            <span class="badge text-bg-success ms-1">Sin rastreadores activos</span>
+                        </label>
+                        <p class="small text-body-secondary mb-2">
+                            Actualmente <strong>no se utiliza ninguna cookie de analítica externa, perfilado ni tracking comercial</strong>. Esta opción permanece desactivada por defecto y garantiza que cualquier futuro script de medición o seguimiento comercial quede bloqueado salvo autorización expresa.
+                        </p>
+                    </div>
+                    <div class="ogkke-switch-wrap flex-shrink-0">
+                        <input
+                            type="checkbox"
+                            switch
+                            id="cookieToggleTracking"
+                            name="tracking"
+                        >
+                    </div>
+                </div>
+                <p class="small text-body-secondary mb-0">
+                    Estado actual: <strong id="cookieTrackingStateLabel">Bloqueadas / Desactivadas</strong>.
+                </p>
+            </div>
+        </form>
+    </div>
+
+    <div class="ogkke-dialog-footer justify-content-between">
+        <button type="button" class="btn btn-outline-secondary btn-sm fw-semibold" data-cookie-action="reject-optional" autofocus>
+            Rechazar opcionales
+        </button>
+        <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-outline-warning btn-sm fw-semibold" data-cookie-action="save-preferences">
+                Guardar preferencias
+            </button>
+            <button type="button" class="btn btn-warning btn-sm fw-semibold" data-cookie-action="accept-all">
+                Aceptar todas
+            </button>
+        </div>
+    </div>
+</dialog>
+
+<!-- Región ARIA para anunciar cambios de preferencias de cookies a lectores de pantalla -->
+<div id="ogkkeCookieStatus" class="visually-hidden" role="status" aria-live="polite"></div>

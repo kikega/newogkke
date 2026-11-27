@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Solicitud de información: {{ asunto }}</title>
+    <style>
+        body { font-family: Arial, sans-serif; line-height: 1.6; color: #222; }
+        .container { width: 92%; max-width: 600px; margin: 20px auto; padding: 20px; border: 1px solid #ddd; border-radius: 6px; }
+        h1 { color: #9e7408; font-size: 20px; margin-top: 0; }
+        .meta { background-color: #f8f7f3; padding: 12px 14px; border-left: 3px solid #9e7408; margin-bottom: 16px; }
+        .meta p { margin: 4px 0; }
+        .footer-note { font-size: 12px; color: #666; border-top: 1px solid #eee; padding-top: 12px; margin-top: 20px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        {% if logo_cid %}
+        <img src="cid:{{ logo_cid }}" alt="OGKKE" style="max-height: 52px; margin-bottom: 12px;">
+        {% endif %}
+        <h1>Nueva solicitud de información{% if dojo %} · Dojo {{ dojo.nombre }}{% endif %}</h1>
+        <p>Se ha recibido una consulta a través del formulario público de contacto de <strong>{{ dominio }}</strong>.</p>
+
+        <div class="meta">
+            <p><strong>Remitente:</strong> {{ nombre }}</p>
+            <p><strong>Correo electrónico:</strong> <a href="mailto:{{ email_remitente }}">{{ email_remitente }}</a></p>
+            {% if dojo %}<p><strong>Dojo destinatario:</strong> {{ dojo.nombre }}</p>{% endif %}
+            <p><strong>Asunto:</strong> {{ asunto }}</p>
+            <p><strong>Consentimiento RGPD/LOPDGDD:</strong> Aceptado explícitamente en el formulario.</p>
+        </div>
+
+        <p><strong>Mensaje:</strong></p>
+        <p>{{ mensaje|linebreaksbr }}</p>
+
+        <div class="footer-note">
+            <p><strong>Nota de privacidad (RGPD / LOPDGDD):</strong> Los datos de este mensaje no han sido almacenados en ninguna base de datos de OGKKE. Utilízalos únicamente para responder a la consulta del interesado y elimina el correo una vez atendida.</p>
+        </div>
+    </div>
+</body>
+</html>

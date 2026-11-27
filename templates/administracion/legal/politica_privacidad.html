@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+
+{% block title %}Política de Privacidad · OGKKE{% endblock %}
+
+{% block container %}
+<article class="ogkke-legal-page mx-auto my-3">
+    <nav class="mb-3" aria-label="Navegación legal">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{% url 'aviso_legal' %}" class="btn btn-sm btn-outline-secondary">Aviso Legal</a>
+                <a href="{% url 'politica_privacidad' %}" class="btn btn-sm btn-warning fw-semibold" aria-current="page">Política de Privacidad</a>
+                <a href="{% url 'politica_cookies' %}" class="btn btn-sm btn-outline-secondary">Política de Cookies</a>
+                <a href="{% url 'contacto' %}" class="btn btn-sm btn-outline-secondary">Contacto</a>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-history-back>
+                <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Volver
+            </button>
+        </div>
+    </nav>
+
+    <div class="card shadow-sm">
+        <div class="card-body p-4 p-md-5">
+            <header class="border-bottom pb-3 mb-4">
+                <span class="badge rounded-pill text-bg-secondary mb-2">Cumplimiento RGPD (UE) 2016/679 y LOPDGDD (LO 3/2018)</span>
+                <h1 class="h2 mb-1 color-texto">Política de Privacidad</h1>
+                <p class="text-body-secondary small mb-0">
+                    Protección de datos personales en <strong>{{ dominio_actual }}</strong>
+                </p>
+            </header>
+
+            <div class="alert alert-success d-flex align-items-start gap-2 mb-4" role="note">
+                <i class="bi bi-shield-check flex-shrink-0 mt-1" aria-hidden="true"></i>
+                <div>
+                    <strong>Sin actividad económica ni tratamiento posterior de consultas:</strong> Este sitio web no desarrolla ninguna actividad económica ni comercial. Los datos que facilites en el formulario de contacto o solicitud de información <strong>no serán objeto de ningún tratamiento automatizado, registro en bases de datos, elaboración de perfiles ni cesión comercial</strong>: se utilizan exclusivamente para leer y responder tu consulta puntual y se eliminan tras ser atendida.
+                </div>
+            </div>
+
+            <section class="mb-4">
+                <h2 class="h5 color-texto">1. Responsable del tratamiento</h2>
+                <ul class="list-group list-group-flush border rounded-3">
+                    <li class="list-group-item bg-transparent"><strong>Responsable:</strong> {{ titular_nombre }}</li>
+                    <li class="list-group-item bg-transparent"><strong>Actividad:</strong> Entidad asociativa y divulgativa sin ánimo de lucro ni actividad económica.</li>
+                    <li class="list-group-item bg-transparent"><strong>Correo electrónico de contacto y ejercicio de derechos:</strong> <a href="mailto:{{ titular_email }}" class="link-body-emphasis">{{ titular_email }}</a></li>
+                </ul>
+            </section>
+
+            <section class="mb-4">
+                <h2 class="h5 color-texto">2. Datos recogidos en el formulario de contacto y finalidad</h2>
+                <p>
+                    Cuando una persona usuaria rellena el <a href="{% url 'contacto' %}" class="link-warning">formulario de contacto / solicitud de información</a> (nombre, correo electrónico, asunto y mensaje), los datos introducidos <strong>no se guardan en ninguna base de datos del sitio web ni son sometidos a ningún tratamiento posterior</strong>.
+                </p>
+                <p>
+                    El mensaje se remite directamente por correo electrónico al responsable de contacto (o al Dojo seleccionado) con la única y exclusiva finalidad de atender y contestar la consulta planteada por la persona interesada. En ningún caso se utilizarán para envíos comerciales, boletines, publicidad o perfilado.
+                </p>
+            </section>
+
+            <section class="mb-4">
+                <h2 class="h5 color-texto">3. Base jurídica (Legitimación)</h2>
+                <p>
+                    La legitimación para recibir y responder la solicitud de información es el <strong>consentimiento explícito e inequívoco del interesado</strong> (artículo 6.1.a del RGPD y artículo 6 de la LOPDGDD), manifestado mediante la marcación voluntaria de la casilla de verificación habilitada en el formulario antes de su envío. El usuario puede retirar su consentimiento en cualquier momento escribiendo a <a href="mailto:{{ titular_email }}" class="link-body-emphasis">{{ titular_email }}</a>.
+                </p>
+            </section>
+
+            <section class="mb-4">
+                <h2 class="h5 color-texto">4. Plazo de conservación</h2>
+                <p>
+                    Los datos remitidos mediante el formulario de contacto no se incorporan a ficheros ni bases de datos de la aplicación y se eliminarán del buzón de correo electrónico tan pronto como haya quedado atendida y resuelta la consulta, salvo que exista una obligación legal que exija su conservación bloqueada.
+                </p>
+            </section>
+
+            <section class="mb-4">
+                <h2 class="h5 color-texto">5. Destinatarios y transferencias internacionales</h2>
+                <p>
+                    No se cederán datos personales a terceros, salvo obligación legal imperativa. Únicamente interviene el proveedor técnico de correo electrónico (servidor SMTP ubicado en el Espacio Económico Europeo) en su condición estricta de transporte técnico del mensaje. No se realizan transferencias internacionales de datos fuera del Espacio Económico Europeo.
+                </p>
+            </section>
+
+            <section class="mb-4">
+                <h2 class="h5 color-texto">6. Derechos de las personas interesadas (RGPD y LOPDGDD)</h2>
+                <p>
+                    De conformidad con los artículos 15 a 22 del RGPD y los artículos 12 a 18 de la LOPDGDD, cualquier persona tiene derecho a ejercer de forma gratuita los siguientes derechos:
+                </p>
+                <ul>
+                    <li><strong>Acceso:</strong> Conocer si se están tratando datos personales que le conciernen.</li>
+                    <li><strong>Rectificación:</strong> Solicitar la corrección de datos inexactos o incompletos.</li>
+                    <li><strong>Supresión:</strong> Solicitar la eliminación de sus datos cuando ya no sean necesarios.</li>
+                    <li><strong>Limitación y oposición:</strong> Solicitar la limitación u oponerse al tratamiento en determinadas circunstancias.</li>
+                    <li><strong>Portabilidad:</strong> Recibir los datos facilitados en un formato estructurado, de uso común y lectura mecánica.</li>
+                    <li><strong>Retirada del consentimiento:</strong> Revocar en cualquier momento el consentimiento prestado sin que ello afecte a la licitud previa.</li>
+                </ul>
+                <p>
+                    Para ejercer cualquiera de estos derechos, puedes escribir a <a href="mailto:{{ titular_email }}" class="link-body-emphasis">{{ titular_email }}</a> indicando en el asunto «Protección de Datos» y el derecho que deseas ejercer.
+                </p>
+                <p>
+                    Asimismo, tienes derecho a presentar una reclamación ante la autoridad de control competente en España, la <strong>Agencia Española de Protección de Datos (AEPD)</strong>, a través de su sede electrónica en <a href="https://www.aepd.es" target="_blank" rel="noopener noreferrer" class="link-warning">www.aepd.es</a>.
+                </p>
+            </section>
+
+            <section class="mb-4">
+                <h2 class="h5 color-texto">7. Protección de menores de edad</h2>
+                <p>
+                    Conforme al artículo 7 de la LOPDGDD, solo las personas mayores de 14 años pueden prestar su consentimiento de forma autónoma para el envío de consultas a través del formulario web. En el caso de menores de 14 años, cualquier solicitud de información deberá ser realizada por sus padres, madres o tutores legales.
+                </p>
+            </section>
+
+            <section>
+                <h2 class="h5 color-texto">8. Medidas de seguridad</h2>
+                <p class="mb-0">
+                    Este sitio web aplica medidas técnicas y organizativas adecuadas para garantizar la confidencialidad e integridad de las comunicaciones, incluyendo cifrado en tránsito mediante protocolo HTTPS/TLS y protección contra falsificación de peticiones (CSRF).
+                </p>
+            </section>
+        </div>
+    </div>
+</article>
+{% endblock container %}

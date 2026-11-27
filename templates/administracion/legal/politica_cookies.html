@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+
+{% block title %}Política de Cookies · OGKKE{% endblock %}
+
+{% block container %}
+<article class="ogkke-legal-page mx-auto my-3">
+    <nav class="mb-3" aria-label="Navegación legal">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{% url 'aviso_legal' %}" class="btn btn-sm btn-outline-secondary">Aviso Legal</a>
+                <a href="{% url 'politica_privacidad' %}" class="btn btn-sm btn-outline-secondary">Política de Privacidad</a>
+                <a href="{% url 'politica_cookies' %}" class="btn btn-sm btn-warning fw-semibold" aria-current="page">Política de Cookies</a>
+                <a href="{% url 'contacto' %}" class="btn btn-sm btn-outline-secondary">Contacto</a>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-history-back>
+                <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Volver
+            </button>
+        </div>
+    </nav>
+
+    <div class="card shadow-sm">
+        <div class="card-body p-4 p-md-5">
+            <header class="border-bottom pb-3 mb-4 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+                <div>
+                    <span class="badge rounded-pill text-bg-secondary mb-2">Cumplimiento Art. 22.2 LSSI-CE, RGPD y Guía AEPD</span>
+                    <h1 class="h2 mb-1 color-texto">Política de Cookies</h1>
+                    <p class="text-body-secondary small mb-0">
+                        Información transparente sobre cookies y almacenamiento local en <strong>{{ dominio_actual }}</strong>
+                    </p>
+                </div>
+                <button type="button" class="btn btn-warning fw-semibold flex-shrink-0" commandfor="modalConfigCookies" command="show-modal">
+                    <i class="bi bi-sliders me-1" aria-hidden="true"></i>Configurar o revocar cookies
+                </button>
+            </header>
+
+            <section class="mb-4">
+                <h2 class="h5 color-texto">1. ¿Qué son las cookies y tecnologías similares?</h2>
+                <p>
+                    Las cookies y mecanismos equivalentes de almacenamiento local del navegador (como <code>localStorage</code> y <code>sessionStorage</code>) son pequeños archivos o registros que se almacenan en tu dispositivo al visitar un sitio web para garantizar su funcionamiento técnico seguro y recordar determinadas preferencias de interfaz.
+                </p>
+            </section>
+
+            <section class="mb-4">
+                <h2 class="h5 color-texto">2. ¿Qué cookies utiliza este sitio web y por qué?</h2>
+                <p>
+                    Este sitio web (<strong>{{ titular_nombre }}</strong>, sin actividad económica) utiliza únicamente cookies propias técnicas estrictamente necesarias para la seguridad y el inicio de sesión, así como preferencias opcionales de interfaz local.
+                </p>
+
+                <div class="table-responsive border rounded-3 mb-3">
+                    <table class="table table-hover align-middle mb-0 small">
+                        <thead>
+                            <tr>
+                                <th scope="col">Nombre</th>
+                                <th scope="col">Categoría</th>
+                                <th scope="col">Titularidad</th>
+                                <th scope="col">Finalidad / Motivo de uso</th>
+                                <th scope="col">Duración</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in cookies_inventario %}
+                            <tr>
+                                <td><code>{{ item.nombre }}</code></td>
+                                <td>
+                                    {{ item.categoria }}
+                                    {% if not item.desactivable %}
+                                        <span class="badge text-bg-secondary ms-1">Necesaria</span>
+                                    {% else %}
+                                        <span class="badge text-bg-info ms-1">Opcional</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ item.titularidad }}</td>
+                                <td>{{ item.finalidad }}</td>
+                                <td>{{ item.duracion }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="mb-4">
+                <h2 class="h5 color-texto">3. Cookies de tracking comercial, publicitario o seguimiento de usuario</h2>
+                <div class="alert alert-success d-flex align-items-start gap-2 mb-3" role="note">
+                    <i class="bi bi-shield-lock-fill flex-shrink-0 mt-1" aria-hidden="true"></i>
+                    <div>
+                        <strong>Sin tracking comercial activo:</strong> Actualmente este sitio web <strong>no utiliza ninguna cookie de publicidad comportamental, perfilado comercial ni analítica de terceros</strong> (no se cargan rastreadores publicitarios ni scripts de seguimiento comercial).
+                    </div>
+                </div>
+                <p>
+                    No obstante, conforme al artículo 22.2 de la LSSI-CE y las directrices de la Agencia Española de Protección de Datos (AEPD), el panel de configuración mantiene <strong>bloqueada y desactivada por defecto</strong> la categoría de <em>Análisis y seguimiento comercial o de usuario</em>. Si en algún momento futuro se incorporase cualquier herramienta de medición o seguimiento, permanecerá bloqueada salvo que otorgues tu consentimiento expreso y podrás desactivarla o revocarla en cualquier instante con la misma facilidad.
+                </p>
+            </section>
+
+            <section class="mb-4">
+                <h2 class="h5 color-texto">4. Cómo gestionar, bloquear o revocar tu consentimiento</h2>
+                <p>
+                    Puedes modificar tus preferencias, rechazar las categorías opcionales o revocar cualquier consentimiento previo en cualquier momento pulsando el botón siguiente o el enlace <strong>«Configurar cookies»</strong> disponible en el pie de página de todo el sitio:
+                </p>
+                <p>
+                    <button type="button" class="btn btn-outline-warning btn-sm fw-semibold" commandfor="modalConfigCookies" command="show-modal">
+                        <i class="bi bi-sliders me-1" aria-hidden="true"></i>Abrir panel de configuración de cookies
+                    </button>
+                </p>
+                <p class="mb-2">
+                    Además, puedes permitir, bloquear o eliminar las cookies instaladas en tu equipo desde la configuración de tu navegador:
+                </p>
+                <ul class="mb-0">
+                    <li><a href="https://support.google.com/chrome/answer/95647?hl=es" target="_blank" rel="noopener noreferrer" class="link-warning">Google Chrome</a></li>
+                    <li><a href="https://support.mozilla.org/es/kb/habilitar-y-deshabilitar-cookies-sitios-web-rastrear-preferencias" target="_blank" rel="noopener noreferrer" class="link-warning">Mozilla Firefox</a></li>
+                    <li><a href="https://support.apple.com/es-es/guide/safari/sfri11471/mac" target="_blank" rel="noopener noreferrer" class="link-warning">Apple Safari</a></li>
+                    <li><a href="https://support.microsoft.com/es-es/microsoft-edge/eliminar-las-cookies-en-microsoft-edge-63947406-40ac-c3b8-57b9-2a946a29ae09" target="_blank" rel="noopener noreferrer" class="link-warning">Microsoft Edge</a></li>
+                </ul>
+            </section>
+
+            <section>
+                <h2 class="h5 color-texto">5. Más información</h2>
+                <p class="mb-0">
+                    Para conocer más detalles sobre cómo protegemos tu privacidad y tus derechos RGPD/LOPDGDD, consulta nuestra <a href="{% url 'politica_privacidad' %}" class="link-warning">Política de Privacidad</a> o escríbenos a <a href="mailto:{{ titular_email }}" class="link-body-emphasis">{{ titular_email }}</a>.
+                </p>
+            </section>
+        </div>
+    </div>
+</article>
+{% endblock container %}

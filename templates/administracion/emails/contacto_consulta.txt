@@ -1,0 +1,17 @@
+Nueva solicitud de información{% if dojo %} - Dojo {{ dojo.nombre }}{% endif %}
+============================================================
+
+Origen: {{ dominio }}
+Remitente: {{ nombre }}
+Correo electrónico: {{ email_remitente }}
+{% if dojo %}Dojo destinatario: {{ dojo.nombre }}
+{% endif %}Asunto: {{ asunto }}
+Consentimiento RGPD/LOPDGDD: Aceptado explícitamente en el formulario.
+
+Mensaje:
+{{ mensaje }}
+
+------------------------------------------------------------
+Nota de privacidad (RGPD / LOPDGDD): Los datos de este mensaje no han sido
+almacenados en ninguna base de datos de OGKKE. Utilízalos únicamente para
+responder a la consulta del interesado y elimina el correo una vez atendida.

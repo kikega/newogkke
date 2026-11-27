@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+
+{% block title %}Contacto y Solicitud de Información · OGKKE{% endblock %}
+
+{% block container %}
+<section class="ogkke-legal-page mx-auto my-3">
+    <nav class="mb-3" aria-label="Navegación legal">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{% url 'aviso_legal' %}" class="btn btn-sm btn-outline-secondary">Aviso Legal</a>
+                <a href="{% url 'politica_privacidad' %}" class="btn btn-sm btn-outline-secondary">Política de Privacidad</a>
+                <a href="{% url 'politica_cookies' %}" class="btn btn-sm btn-outline-secondary">Política de Cookies</a>
+                <a href="{% url 'contacto' %}" class="btn btn-sm btn-warning fw-semibold" aria-current="page">Contacto</a>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-history-back>
+                <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Volver
+            </button>
+        </div>
+    </nav>
+
+    <div class="card shadow-sm">
+        <div class="card-body p-4 p-md-5">
+            <header class="border-bottom pb-3 mb-4">
+                <span class="badge rounded-pill text-bg-secondary mb-2">
+                    {% if dojo_destino %}Dojo {{ dojo_destino.nombre }}{% else %}{{ titular_nombre }}{% endif %}
+                </span>
+                <h1 class="h2 mb-1 color-texto" id="contactoFormTitle">Solicitud de información y contacto</h1>
+                <p class="text-body-secondary small mb-0">
+                    Envía tu consulta sin registro previo. Este sitio web no tiene actividad económica y tus datos no se almacenan ni reciben ningún tratamiento posterior.
+                </p>
+            </header>
+
+            {% if form.errors %}
+                <div class="alert alert-danger" role="alert" aria-live="assertive">
+                    <strong><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>Revisa los campos del formulario:</strong>
+                    <ul class="mb-0 mt-1 small">
+                        {% for field in form %}
+                            {% for error in field.errors %}
+                                <li><strong>{{ field.label }}:</strong> {{ error }}</li>
+                            {% endfor %}
+                        {% endfor %}
+                        {% for error in form.non_field_errors %}
+                            <li>{{ error }}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            {% endif %}
+
+            <form method="post" action="{% url 'contacto' %}{% if dojo_destino %}?dojo={{ dojo_destino.slug }}{% endif %}" aria-labelledby="contactoFormTitle" id="ogkkeContactoForm">
+                {% csrf_token %}
+                {% if dojo_destino %}
+                    <input type="hidden" name="dojo_slug" value="{{ dojo_destino.slug }}">
+                {% endif %}
+
+                <!-- Campo honeypot antispam inaccesible para usuarios y lectores de pantalla -->
+                <div class="visually-hidden" aria-hidden="true">
+                    <label for="{{ form.website.id_for_label }}">Sitio web</label>
+                    {{ form.website }}
+                </div>
+
+                <div class="mb-3">
+                    <label for="{{ form.nombre.id_for_label }}" class="form-label fw-medium">
+                        {{ form.nombre.label }} <span class="text-danger" aria-hidden="true">*</span>
+                    </label>
+                    {{ form.nombre }}
+                    {% if form.nombre.errors %}
+                        <div class="invalid-feedback d-block">{{ form.nombre.errors.0 }}</div>
+                    {% endif %}
+                </div>
+
+                <div class="mb-3">
+                    <label for="{{ form.email.id_for_label }}" class="form-label fw-medium">
+                        {{ form.email.label }} <span class="text-danger" aria-hidden="true">*</span>
+                    </label>
+                    {{ form.email }}
+                    <div class="form-text">Solo se utilizará para responderte a esta consulta.</div>
+                    {% if form.email.errors %}
+                        <div class="invalid-feedback d-block">{{ form.email.errors.0 }}</div>
+                    {% endif %}
+                </div>
+
+                <div class="mb-3">
+                    <label for="{{ form.asunto.id_for_label }}" class="form-label fw-medium">
+                        {{ form.asunto.label }} <span class="text-danger" aria-hidden="true">*</span>
+                    </label>
+                    {{ form.asunto }}
+                    {% if form.asunto.errors %}
+                        <div class="invalid-feedback d-block">{{ form.asunto.errors.0 }}</div>
+                    {% endif %}
+                </div>
+
+                <div class="mb-4">
+                    <label for="{{ form.mensaje.id_for_label }}" class="form-label fw-medium">
+                        {{ form.mensaje.label }} <span class="text-danger" aria-hidden="true">*</span>
+                    </label>
+                    {{ form.mensaje }}
+                    {% if form.mensaje.errors %}
+                        <div class="invalid-feedback d-block">{{ form.mensaje.errors.0 }}</div>
+                    {% endif %}
+                </div>
+
+                <!-- Casilla de consentimiento explícito RGPD / LOPDGDD (no premarcada) -->
+                <div class="p-3 rounded-3 border bg-body-tertiary mb-3">
+                    <div class="form-check d-flex align-items-start gap-2">
+                        <input
+                            type="checkbox"
+                            class="form-check-input flex-shrink-0 mt-1"
+                            id="{{ form.consentimiento_privacidad.id_for_label }}"
+                            name="{{ form.consentimiento_privacidad.html_name }}"
+                            required
+                            aria-describedby="rgpdPrimeraCapa{% if form.consentimiento_privacidad.errors %} consentimientoError{% endif %}"
+                            {% if form.consentimiento_privacidad.value %}checked{% endif %}
+                        >
+                        <label class="form-check-label small" for="{{ form.consentimiento_privacidad.id_for_label }}">
+                            He leído y acepto la <a href="{% url 'politica_privacidad' %}" target="_blank" rel="noopener" class="link-warning fw-semibold">Política de Privacidad</a> y el <a href="{% url 'aviso_legal' %}" target="_blank" rel="noopener" class="link-warning fw-semibold">Aviso Legal</a>, y otorgo mi consentimiento expreso para que mis datos sean utilizados únicamente para responder a esta solicitud de información, sin ningún tratamiento posterior ni almacenamiento en bases de datos. <span class="text-danger" aria-hidden="true">*</span>
+                        </label>
+                    </div>
+                    {% if form.consentimiento_privacidad.errors %}
+                        <div id="consentimientoError" class="invalid-feedback d-block mt-2" role="alert">
+                            <i class="bi bi-exclamation-circle-fill me-1" aria-hidden="true"></i>
+                            {{ form.consentimiento_privacidad.errors.0 }}
+                        </div>
+                    {% endif %}
+                </div>
+
+                <!-- Información básica de primera capa (Art. 11 LOPDGDD / Art. 13 RGPD) -->
+                <div id="rgpdPrimeraCapa" class="small text-body-secondary border rounded-3 p-3 mb-4">
+                    <p class="fw-semibold text-body mb-1">
+                        <i class="bi bi-shield-check me-1 color-texto" aria-hidden="true"></i>Información básica sobre protección de datos
+                    </p>
+                    <ul class="list-unstyled mb-0">
+                        <li><strong>Responsable:</strong> {{ titular_nombre }} (sin actividad económica).</li>
+                        <li><strong>Finalidad:</strong> Atender y responder puntualmente tu consulta. <strong>No se realiza ningún tratamiento posterior ni registro en bases de datos.</strong></li>
+                        <li><strong>Legitimación:</strong> Consentimiento expreso del interesado (Art. 6.1.a RGPD).</li>
+                        <li><strong>Destinatarios:</strong> No se ceden datos a terceros, salvo obligación legal.</li>
+                        <li><strong>Derechos:</strong> Acceso, rectificación, supresión y demás derechos RGPD/LOPDGDD escribiendo a <a href="mailto:{{ titular_email }}" class="link-body-emphasis">{{ titular_email }}</a>. Más información en la <a href="{% url 'politica_privacidad' %}" class="link-warning">Política de Privacidad</a>.</li>
+                    </ul>
+                </div>
+
+                <div class="d-flex flex-wrap justify-content-end gap-2">
+                    <button type="submit" class="btn btn-warning fw-semibold px-4">
+                        <i class="bi bi-send-fill me-1" aria-hidden="true"></i>Enviar solicitud de información
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</section>
+{% endblock container %}

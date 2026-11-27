@@ -74,4 +74,12 @@
             </button>
         </form>
     </div>
+
+    <nav class="ogkke-legal-nav login-legal-links mx-auto mt-3" aria-label="Enlaces legales y contacto">
+        <a href="{% url 'contacto' %}">Contacto</a>
+        <a href="{% url 'aviso_legal' %}">Aviso Legal</a>
+        <a href="{% url 'politica_privacidad' %}">Privacidad</a>
+        <a href="{% url 'politica_cookies' %}">Cookies</a>
+        <button type="button" commandfor="modalConfigCookies" command="show-modal">Configurar cookies</button>
+    </nav>
 {% endblock container %}

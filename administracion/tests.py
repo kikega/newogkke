@@ -1127,6 +1127,108 @@ class AdministracionSecurityTests(TestCase):
         self.assertFalse(res_closed.json()['success'])
 
 
+class LegalComplianceTests(TestCase):
+    """Pruebas de cumplimiento LSSI-CE, RGPD, LOPDGDD, política de cookies y formulario de contacto."""
+
+    def setUp(self):
+        self.client = Client()
+        self.dojo = Dojo.objects.create(
+            nombre="Dojo Sakura",
+            direccion="Calle Mayor 10",
+            poblacion="Valencia",
+            provincia="Valencia",
+            codigo_postal="46001",
+            slug="dojo-sakura",
+            sitio_activo=True,
+            email_contacto="sakura@ejemplo.es",
+        )
+
+    def test_paginas_legales_accesibles_sin_login_y_con_textos_obligatorios(self):
+        res_aviso = self.client.get(reverse("aviso_legal"))
+        self.assertEqual(res_aviso.status_code, 200)
+        self.assertContains(res_aviso, "LSSI-CE")
+        self.assertContains(res_aviso, "sin actividad económica")
+        self.assertContains(res_aviso, 'id="ogkkeCookieBanner"')
+        self.assertContains(res_aviso, 'id="modalConfigCookies"')
+
+        res_privacidad = self.client.get(reverse("politica_privacidad"))
+        self.assertEqual(res_privacidad.status_code, 200)
+        self.assertContains(res_privacidad, "RGPD")
+        self.assertContains(res_privacidad, "LOPDGDD")
+        self.assertContains(res_privacidad, "no serán objeto de ningún tratamiento")
+
+        res_cookies = self.client.get(reverse("politica_cookies"))
+        self.assertEqual(res_cookies.status_code, 200)
+        self.assertContains(res_cookies, "csrftoken")
+        self.assertContains(res_cookies, "sessionid")
+        self.assertContains(res_cookies, "color-scheme")
+        self.assertContains(res_cookies, 'id="cookieToggleTracking"')
+
+    def test_login_muestra_enlaces_legales_y_banner_cookies(self):
+        res = self.client.get(reverse("login"))
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, reverse("aviso_legal"))
+        self.assertContains(res, reverse("politica_privacidad"))
+        self.assertContains(res, reverse("politica_cookies"))
+        self.assertContains(res, reverse("contacto"))
+        self.assertContains(res, 'id="ogkkeCookieBanner"')
+
+    def test_contacto_exige_check_consentimiento_explicito(self):
+        from django.core import mail
+
+        res = self.client.post(
+            reverse("contacto"),
+            {
+                "nombre": "Ana García",
+                "email": "ana@ejemplo.es",
+                "asunto": "Consulta horarios",
+                "mensaje": "¿Qué horarios tenéis los martes?",
+                # consentimiento_privacidad omitido
+            },
+        )
+        self.assertEqual(res.status_code, 400)
+        self.assertContains(res, "Debes marcar la casilla de consentimiento", status_code=400)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_contacto_envia_correo_con_consentimiento_y_enruta_a_dojo(self):
+        from django.core import mail
+
+        res = self.client.post(
+            f"{reverse('contacto')}?dojo={self.dojo.slug}",
+            {
+                "dojo_slug": self.dojo.slug,
+                "nombre": "Carlos Pérez",
+                "email": "carlos@ejemplo.es",
+                "asunto": "Información clases",
+                "mensaje": "Hola, me gustaría recibir información sobre las clases.",
+                "consentimiento_privacidad": "on",
+            },
+        )
+        self.assertEqual(res.status_code, 302)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["sakura@ejemplo.es"])
+        self.assertIn("Dojo Dojo Sakura", mail.outbox[0].subject)
+        self.assertIn("carlos@ejemplo.es", mail.outbox[0].body)
+
+    def test_contacto_descarta_bot_con_honeypot(self):
+        from django.core import mail
+
+        res = self.client.post(
+            reverse("contacto"),
+            {
+                "nombre": "Bot Spam",
+                "email": "bot@spam.example",
+                "asunto": "Oferta",
+                "mensaje": "Texto automatizado",
+                "consentimiento_privacidad": "on",
+                "website": "https://spam.example",
+            },
+        )
+        self.assertEqual(res.status_code, 302)
+        self.assertEqual(len(mail.outbox), 0)
+
+
+
 
 
 
