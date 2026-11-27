@@ -56,6 +56,38 @@ class EmailInstructoresForm(forms.Form):
             )
         )
 
+DATETIME_LOCAL_INPUT_FORMATS = ['%Y-%m-%dT%H:%M', '%Y-%m-%d %H:%M:%S', '%Y-%m-%d %H:%M']
+
+INSCRIPCION_FIELDS = [
+    'admite_inscripcion',
+    'fecha_limite_inscripcion',
+    'aforo_maximo',
+    'max_acompanantes',
+    'requiere_opcion',
+    'precio_por_persona',
+]
+
+INSCRIPCION_WIDGETS = {
+    'admite_inscripcion': forms.CheckboxInput(attrs={'class': 'form-check-input js-toggle-inscripcion'}),
+    'fecha_limite_inscripcion': forms.DateTimeInput(
+        attrs={'class': 'form-control', 'type': 'datetime-local'},
+        format='%Y-%m-%dT%H:%M',
+    ),
+    'aforo_maximo': forms.NumberInput(attrs={'class': 'form-control', 'min': 1, 'placeholder': 'Sin límite'}),
+    'max_acompanantes': forms.NumberInput(attrs={'class': 'form-control', 'min': 0, 'max': 20}),
+    'requiere_opcion': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+    'precio_por_persona': forms.NumberInput(attrs={'class': 'form-control', 'min': 0, 'step': '0.01', 'placeholder': 'Ej. 25.00'}),
+}
+
+
+def _configurar_campos_inscripcion_form(form_fields):
+    if 'fecha_limite_inscripcion' in form_fields:
+        form_fields['fecha_limite_inscripcion'].input_formats = DATETIME_LOCAL_INPUT_FORMATS
+    if 'max_acompanantes' in form_fields:
+        form_fields['max_acompanantes'].required = False
+        form_fields['max_acompanantes'].initial = 0
+
+
 class ActividadNuevaForm(forms.Form):
     """
     Formulario para la creción de una nueva actividad
@@ -108,13 +140,51 @@ class ActividadNuevaForm(forms.Form):
         widget=forms.TextInput(attrs={"class": "form-control mt-2 mb-3",}),
         required = False
     )
+    admite_inscripcion = forms.BooleanField(
+        label="Habilitar inscripción de asistentes",
+        required=False,
+        widget=forms.CheckboxInput(attrs={'class': 'form-check-input js-toggle-inscripcion'}),
+    )
+    fecha_limite_inscripcion = forms.DateTimeField(
+        label="Fecha límite de inscripción",
+        required=False,
+        input_formats=DATETIME_LOCAL_INPUT_FORMATS,
+        widget=forms.DateTimeInput(attrs={'class': 'form-control', 'type': 'datetime-local'}, format='%Y-%m-%dT%H:%M'),
+    )
+    aforo_maximo = forms.IntegerField(
+        label="Aforo máximo (plazas)",
+        required=False,
+        min_value=1,
+        widget=forms.NumberInput(attrs={'class': 'form-control', 'min': 1, 'placeholder': 'Sin límite'}),
+    )
+    max_acompanantes = forms.IntegerField(
+        label="Máx. acompañantes por usuario",
+        required=False,
+        min_value=0,
+        max_value=20,
+        initial=0,
+        widget=forms.NumberInput(attrs={'class': 'form-control', 'min': 0, 'max': 20}),
+    )
+    requiere_opcion = forms.BooleanField(
+        label="Obligar a elegir opción por persona (ej. menú)",
+        required=False,
+        widget=forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+    )
+    precio_por_persona = forms.DecimalField(
+        label="Precio por persona (€)",
+        required=False,
+        min_value=0,
+        max_digits=7,
+        decimal_places=2,
+        widget=forms.NumberInput(attrs={'class': 'form-control', 'min': 0, 'step': '0.01', 'placeholder': 'Ej. 25.00'}),
+    )
 
 class ActividadEditForm(forms.ModelForm):
     """Formulario para editar una actividad"""
 
     class Meta:
         model = Actividad
-        fields = ['tipo', 'titulo', 'descripcion', 'lugar', 'ciudad', 'provincia', 'pais', 'fecha']
+        fields = ['tipo', 'titulo', 'descripcion', 'lugar', 'ciudad', 'provincia', 'pais', 'fecha'] + INSCRIPCION_FIELDS
         widgets = {
             'tipo': forms.TextInput(attrs={"class": "form-control mt-2 mb-3"}),
             'titulo': forms.TextInput(attrs={"class": "form-control mt-2 mb-3",}),
@@ -124,7 +194,15 @@ class ActividadEditForm(forms.ModelForm):
             'ciudad': forms.TextInput(attrs={"class": "form-control mt-2 mb-3",}),
             'provincia': forms.TextInput(attrs={"class": "form-control mt-2 mb-3",}),
             'pais': forms.TextInput(attrs={"class": "form-control mt-2 mb-3",}),
+            **INSCRIPCION_WIDGETS,
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        _configurar_campos_inscripcion_form(self.fields)
+
+    def clean_max_acompanantes(self):
+        return self.cleaned_data.get('max_acompanantes') or 0
 
 class TablonNuevoForm(forms.Form):
     """
@@ -165,6 +243,44 @@ class TablonNuevoForm(forms.Form):
         validators=[FileExtensionValidator(['pdf'])],
         required = False
     )
+    admite_inscripcion = forms.BooleanField(
+        label="Habilitar inscripción de asistentes",
+        required=False,
+        widget=forms.CheckboxInput(attrs={'class': 'form-check-input js-toggle-inscripcion'}),
+    )
+    fecha_limite_inscripcion = forms.DateTimeField(
+        label="Fecha límite de inscripción",
+        required=False,
+        input_formats=DATETIME_LOCAL_INPUT_FORMATS,
+        widget=forms.DateTimeInput(attrs={'class': 'form-control', 'type': 'datetime-local'}, format='%Y-%m-%dT%H:%M'),
+    )
+    aforo_maximo = forms.IntegerField(
+        label="Aforo máximo (plazas)",
+        required=False,
+        min_value=1,
+        widget=forms.NumberInput(attrs={'class': 'form-control', 'min': 1, 'placeholder': 'Sin límite'}),
+    )
+    max_acompanantes = forms.IntegerField(
+        label="Máx. acompañantes por usuario",
+        required=False,
+        min_value=0,
+        max_value=20,
+        initial=0,
+        widget=forms.NumberInput(attrs={'class': 'form-control', 'min': 0, 'max': 20}),
+    )
+    requiere_opcion = forms.BooleanField(
+        label="Obligar a elegir opción por persona (ej. menú)",
+        required=False,
+        widget=forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+    )
+    precio_por_persona = forms.DecimalField(
+        label="Precio por persona (€)",
+        required=False,
+        min_value=0,
+        max_digits=7,
+        decimal_places=2,
+        widget=forms.NumberInput(attrs={'class': 'form-control', 'min': 0, 'step': '0.01', 'placeholder': 'Ej. 25.00'}),
+    )
 
 
 class TablonEditForm(forms.ModelForm):
@@ -172,7 +288,7 @@ class TablonEditForm(forms.ModelForm):
 
     class Meta:
         model = Tablon
-        fields = ['tipo', 'titulo', 'descripcion', 'fecha', 'lugar', 'informacion']
+        fields = ['tipo', 'titulo', 'descripcion', 'fecha', 'lugar', 'informacion'] + INSCRIPCION_FIELDS
         widgets = {
             'tipo': forms.TextInput(attrs={"class": "form-control mt-2 mb-3",}),
             'titulo': forms.TextInput(attrs={"class": "form-control mt-2 mb-3",}),
@@ -180,7 +296,15 @@ class TablonEditForm(forms.ModelForm):
             'fecha': forms.DateInput(attrs={"class": "form-control mt-2 mb-3", "type": "date"}, format='%Y-%m-%d'),
             'lugar': forms.TextInput(attrs={"class": "form-control mt-2 mb-3",}),
             'informacion': forms.FileInput(attrs={"class": "form-control mt-2 mb-3", "type": "file", "accept": ".pdf"}),
+            **INSCRIPCION_WIDGETS,
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        _configurar_campos_inscripcion_form(self.fields)
+
+    def clean_max_acompanantes(self):
+        return self.cleaned_data.get('max_acompanantes') or 0
 
 
 class CursoForm(forms.ModelForm):

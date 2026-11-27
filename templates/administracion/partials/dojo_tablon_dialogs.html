@@ -61,6 +61,7 @@
                 <label for="{{ tablon_form_obj.informacion.id_for_label }}" class="form-label">{{ tablon_form_obj.informacion.label }}</label>
                 {{ tablon_form_obj.informacion }}
             </div>
+            {% include "administracion/partials/evento_inscripcion_fields.html" with form_obj=tablon_form_obj %}
         </form>
     </div>
     <div class="ogkke-dialog-footer">

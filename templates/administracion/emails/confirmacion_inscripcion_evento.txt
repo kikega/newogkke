@@ -1,0 +1,19 @@
+Hola {{ inscripcion.nombre_contacto }},
+
+Hemos registrado correctamente tu {% if es_actualizacion %}actualización de {% endif %}inscripción al siguiente evento:
+
+Evento: {{ evento.titulo }}
+Fecha: {{ evento.fecha|date:"d/m/Y" }}{% if evento.lugar %}
+Lugar: {{ evento.lugar }}{% endif %}
+
+Asistentes registrados ({{ asistentes|length }}):
+{% for asis in asistentes %}- {{ asis.nombre }}{% if not asis.es_titular %} (Acompañante){% endif %}{% if asis.opcion %} | Opción: {{ asis.opcion.nombre }}{% endif %}{% if asis.alergias %} | Alergias: {{ asis.alergias }}{% endif %}
+{% endfor %}{% if inscripcion.comentarios %}
+Comentarios: {{ inscripcion.comentarios }}
+{% endif %}{% if inscripcion.importe_total %}
+Importe total estimado: {{ inscripcion.importe_total|floatformat:2 }} €
+{% endif %}
+Podrás modificar o cancelar tu inscripción desde el tablón de anuncios mientras el plazo permanezca abierto.
+
+Un saludo,
+OGKKE

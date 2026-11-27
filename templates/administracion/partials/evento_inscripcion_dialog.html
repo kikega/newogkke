@@ -1,0 +1,158 @@
+{# Modal nativo compartido para inscribirse / modificar inscripción + JS de configuración de opciones #}
+<dialog class="ogkke-dialog ogkke-dialog-lg" id="modalInscripcionEvento" aria-labelledby="modalInscripcionEventoLabel">
+    <div class="ogkke-dialog-header">
+        <h2 class="h5 mb-0 color-texto" id="modalInscripcionEventoLabel">
+            <i class="bi bi-calendar-check me-2" aria-hidden="true"></i>Inscripción al evento
+        </h2>
+        <button type="button" class="btn-close" commandfor="modalInscripcionEvento" command="close" aria-label="Cerrar"></button>
+    </div>
+    <div id="modalInscripcionEventoBody"></div>
+</dialog>
+
+<script>
+    (() => {
+        if (window.__ogkkeEventoInscripcionInit) return;
+        window.__ogkkeEventoInscripcionInit = true;
+
+        // 1. Toggle de sección de inscripción y lista dinámica de opciones (en crear/editar Tablón y Actividad)
+        document.addEventListener("change", (event) => {
+            if (event.target.matches(".js-toggle-inscripcion")) {
+                const wrapper = event.target.closest(".js-inscripcion-config-wrapper");
+                const panel = wrapper?.querySelector(".js-inscripcion-fields");
+                if (panel) {
+                    panel.classList.toggle("d-none", !event.target.checked);
+                }
+            }
+        });
+
+        document.addEventListener("click", (event) => {
+            const addBtn = event.target.closest(".js-add-opcion-btn");
+            if (addBtn) {
+                const wrapper = addBtn.closest(".js-inscripcion-config-wrapper");
+                const container = wrapper?.querySelector(".js-opciones-container");
+                if (container) {
+                    const row = document.createElement("div");
+                    row.className = "row g-2 align-items-center js-opcion-row";
+                    row.innerHTML = `
+                        <input type="hidden" name="opcion_id" value="">
+                        <div class="col-md-5">
+                            <input type="text" name="opcion_nombre" class="form-control form-control-sm" placeholder="Nombre (ej. Menú Carne)" maxlength="120" required>
+                        </div>
+                        <div class="col-md-6">
+                            <input type="text" name="opcion_descripcion" class="form-control form-control-sm" placeholder="Detalle opcional (ej. Entrecot + postre)" maxlength="250">
+                        </div>
+                        <div class="col-md-1 text-end">
+                            <button type="button" class="btn btn-outline-danger btn-sm js-remove-opcion-btn" title="Quitar opción" aria-label="Quitar opción">
+                                <i class="bi bi-x-lg" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    `;
+                    container.appendChild(row);
+                    row.querySelector('input[name="opcion_nombre"]')?.focus();
+                }
+                return;
+            }
+
+            const removeBtn = event.target.closest(".js-remove-opcion-btn");
+            if (removeBtn) {
+                removeBtn.closest(".js-opcion-row")?.remove();
+                return;
+            }
+
+            // 2. Apertura del modal de inscripción de usuario
+            const insBtn = event.target.closest("[data-evento-inscripcion-url]");
+            if (insBtn) {
+                const dialog = document.getElementById("modalInscripcionEvento");
+                const body = document.getElementById("modalInscripcionEventoBody");
+                if (!dialog || !body) return;
+
+                const url = insBtn.getAttribute("data-evento-inscripcion-url");
+                body.innerHTML = '<div class="ogkke-dialog-body text-center py-4 text-body-secondary">Cargando formulario de inscripción…</div>';
+                dialog.showModal();
+
+                fetch(url, {
+                    method: "GET",
+                    headers: { "X-Requested-With": "XMLHttpRequest" },
+                })
+                    .then((res) => {
+                        if (!res.ok) throw new Error("No se pudo cargar el formulario.");
+                        return res.json();
+                    })
+                    .then((data) => {
+                        body.innerHTML = data.html_form;
+                    })
+                    .catch(() => {
+                        body.innerHTML = '<div class="ogkke-dialog-body"><div class="alert alert-danger mb-0">No se pudo cargar el formulario de inscripción. Inténtalo de nuevo.</div></div>';
+                    });
+            }
+        });
+
+        // 3. Cambio dinámico del número de personas (solo / con acompañante(s))
+        function syncAsistentesRows(selectEl) {
+            const form = selectEl.closest("form");
+            const container = form?.querySelector(".js-asistentes-container");
+            const template = form?.querySelector(".js-asistente-template");
+            if (!container || !template) return;
+
+            const desired = Math.max(1, parseInt(selectEl.value, 10) || 1);
+            const currentRows = container.querySelectorAll(".js-asistente-card");
+
+            if (currentRows.length < desired) {
+                for (let idx = currentRows.length; idx < desired; idx++) {
+                    const clone = template.content.cloneNode(true);
+                    const badge = clone.querySelector(".js-asistente-label");
+                    if (badge) badge.textContent = idx === 0 ? "Titular (tú)" : `Acompañante ${idx}`;
+                    const nameInput = clone.querySelector('input[name="asistente_nombre"]');
+                    if (nameInput && idx > 0) {
+                        nameInput.placeholder = `Nombre del acompañante ${idx} (opcional)`;
+                        nameInput.required = false;
+                    }
+                    container.appendChild(clone);
+                }
+            } else if (currentRows.length > desired) {
+                for (let idx = currentRows.length - 1; idx >= desired; idx--) {
+                    currentRows[idx].remove();
+                }
+            }
+
+            // Actualizar resumen de importe si existe precio
+            const precioUnit = parseFloat(form.getAttribute("data-precio-persona") || "0");
+            const totalBadge = form.querySelector(".js-importe-estimado");
+            if (totalBadge && precioUnit > 0) {
+                totalBadge.textContent = `${(precioUnit * desired).toFixed(2)} €`;
+            }
+        }
+
+        document.addEventListener("change", (event) => {
+            if (event.target.matches(".js-num-personas-select")) {
+                syncAsistentesRows(event.target);
+            }
+        });
+
+        // 4. Envío AJAX del formulario de inscripción
+        document.addEventListener("submit", (event) => {
+            if (!event.target.matches("#eventoInscripcionForm")) return;
+            event.preventDefault();
+            const form = event.target;
+            const actionUrl = event.submitter?.getAttribute("formaction") || form.action;
+            const dialog = document.getElementById("modalInscripcionEvento");
+            const body = document.getElementById("modalInscripcionEventoBody");
+
+            fetch(actionUrl, {
+                method: "POST",
+                body: new FormData(form),
+                headers: { "X-Requested-With": "XMLHttpRequest" },
+            })
+                .then((res) => res.json())
+                .then((data) => {
+                    if (data.success) {
+                        dialog?.close();
+                        window.location.reload();
+                    } else if (data.html_form && body) {
+                        body.innerHTML = data.html_form;
+                    }
+                })
+                .catch((err) => console.error("Error al guardar inscripción:", err));
+        });
+    })();
+</script>

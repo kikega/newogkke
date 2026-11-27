@@ -1,0 +1,101 @@
+{# Bloque de estado de inscripción y botones de acción dentro de cada tarjeta de Tablon o Actividad #}
+{% if ev.admite_inscripcion %}
+    <div class="mt-3 pt-3 border-top d-flex flex-column gap-2">
+        <div class="d-flex flex-wrap align-items-center gap-2 small">
+            {% if ev.inscripcion_abierta %}
+                <span class="badge text-bg-success">
+                    <i class="bi bi-check-circle me-1" aria-hidden="true"></i>Inscripción abierta
+                </span>
+            {% else %}
+                <span class="badge text-bg-secondary">
+                    <i class="bi bi-lock-fill me-1" aria-hidden="true"></i>Inscripción cerrada
+                </span>
+            {% endif %}
+
+            {% if ev.fecha_limite_inscripcion %}
+                <span class="text-body-secondary">
+                    <i class="bi bi-clock me-1" aria-hidden="true"></i>Límite: {{ ev.fecha_limite_inscripcion|date:"d/m/Y H:i" }}
+                </span>
+            {% endif %}
+
+            {% if ev.aforo_maximo %}
+                <span class="badge {% if ev.plazas_restantes == 0 %}text-bg-danger{% else %}bg-info-subtle text-info-emphasis{% endif %}">
+                    <i class="bi bi-people-fill me-1" aria-hidden="true"></i>
+                    {{ ev.total_confirmados }}/{{ ev.aforo_maximo }} plazas
+                </span>
+            {% elif ev.total_confirmados %}
+                <span class="badge bg-info-subtle text-info-emphasis">
+                    <i class="bi bi-people-fill me-1" aria-hidden="true"></i>
+                    {{ ev.total_confirmados }} apuntado{{ ev.total_confirmados|pluralize }}
+                </span>
+            {% endif %}
+
+            {% if ev.precio_por_persona %}
+                <span class="badge bg-warning-subtle text-warning-emphasis">
+                    <i class="bi bi-tag-fill me-1" aria-hidden="true"></i>{{ ev.precio_por_persona }} €/pers.
+                </span>
+            {% endif %}
+
+            {% if ev.max_acompanantes > 0 %}
+                <span class="text-body-secondary">
+                    <i class="bi bi-person-plus me-1" aria-hidden="true"></i>
+                    {% if ev.max_acompanantes == 1 %}Permite pareja/acompañante{% else %}Hasta {{ ev.max_acompanantes }} acompañantes{% endif %}
+                </span>
+            {% endif %}
+        </div>
+
+        {% if ev.mi_inscripcion %}
+            <div class="alert alert-success py-2 px-3 mb-0 small d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                    <i class="bi bi-person-check-fill me-1" aria-hidden="true"></i>
+                    <strong>Estás apuntado</strong>
+                    ({{ ev.mi_inscripcion.asistentes.all|length }} persona{{ ev.mi_inscripcion.asistentes.all|length|pluralize }}):
+                    {% for asis in ev.mi_inscripcion.asistentes.all %}
+                        <span class="badge text-bg-light border text-dark ms-1">
+                            {{ asis.nombre }}{% if asis.opcion %} · {{ asis.opcion.nombre }}{% endif %}
+                        </span>
+                    {% endfor %}
+                </div>
+            </div>
+        {% endif %}
+
+        <div class="d-flex flex-wrap gap-2 mt-1">
+            {% if ev.puede_inscribirse_usuario %}
+                {% if ev.mi_inscripcion %}
+                    {% if ev.inscripcion_abierta %}
+                        <button
+                            type="button"
+                            class="btn btn-outline-success btn-sm fw-semibold"
+                            data-evento-inscripcion-url="{% url 'administracion:evento_inscribirse' ev.evento_tipo_slug ev.id %}?next={{ request.get_full_path|urlencode }}"
+                        >
+                            <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Modificar mi inscripción
+                        </button>
+                    {% endif %}
+                {% elif ev.inscripcion_abierta %}
+                    {% if ev.aforo_maximo and ev.plazas_restantes == 0 %}
+                        <button type="button" class="btn btn-secondary btn-sm" disabled>
+                            <i class="bi bi-slash-circle me-1" aria-hidden="true"></i>Aforo completo
+                        </button>
+                    {% else %}
+                        <button
+                            type="button"
+                            class="btn btn-success btn-sm fw-semibold"
+                            data-evento-inscripcion-url="{% url 'administracion:evento_inscribirse' ev.evento_tipo_slug ev.id %}?next={{ request.get_full_path|urlencode }}"
+                        >
+                            <i class="bi bi-calendar-check me-1" aria-hidden="true"></i>Apuntarme
+                        </button>
+                    {% endif %}
+                {% endif %}
+            {% endif %}
+
+            {% if ev.puede_gestionar_inscripciones %}
+                <a
+                    href="{% url 'administracion:evento_inscritos' ev.evento_tipo_slug ev.id %}"
+                    class="btn btn-outline-primary btn-sm"
+                >
+                    <i class="bi bi-list-check me-1" aria-hidden="true"></i>Ver inscritos ({{ ev.total_confirmados }})
+                </a>
+            {% endif %}
+        </div>
+    </div>
+{% endif %}

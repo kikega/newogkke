@@ -1,0 +1,193 @@
+<form
+    id="eventoInscripcionForm"
+    method="post"
+    action="{% url 'administracion:evento_inscribirse' evento.evento_tipo_slug evento.id %}"
+    data-precio-persona="{{ evento.precio_por_persona|default_if_none:'' }}"
+>
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next_url }}">
+
+    <div class="ogkke-dialog-body">
+        <div class="p-3 rounded-3 bg-body-tertiary border mb-3">
+            <div class="fw-semibold color-texto">{{ evento.titulo }}</div>
+            <div class="small text-body-secondary d-flex flex-wrap gap-3 mt-1">
+                <span><i class="bi bi-calendar3 me-1" aria-hidden="true"></i>{{ evento.fecha|date:"d/m/Y" }}</span>
+                {% if evento.lugar %}
+                    <span><i class="bi bi-geo-alt-fill me-1" aria-hidden="true"></i>{{ evento.lugar }}</span>
+                {% endif %}
+                {% if evento.precio_por_persona %}
+                    <span><i class="bi bi-tag-fill me-1" aria-hidden="true"></i>{{ evento.precio_por_persona }} € / persona</span>
+                {% endif %}
+                {% if evento.aforo_maximo %}
+                    <span><i class="bi bi-people-fill me-1" aria-hidden="true"></i>Aforo: {{ evento.total_asistentes_confirmados }}/{{ evento.aforo_maximo }}</span>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if errores %}
+            <div class="alert alert-danger py-2 small" role="alert">
+                <ul class="mb-0 ps-3">
+                    {% for err in errores %}
+                        <li>{{ err }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% endif %}
+
+        {% if max_personas > 1 %}
+            <div class="mb-3">
+                <label for="id_num_personas" class="form-label fw-semibold">¿Cuántas personas vais a asistir?</label>
+                <select name="num_personas" id="id_num_personas" class="form-select js-num-personas-select">
+                    {% for n in rango_personas %}
+                        <option value="{{ n }}" {% if n == num_personas_actual %}selected{% endif %}>
+                            {% if n == 1 %}
+                                Solo yo (1 persona)
+                            {% elif n == 2 %}
+                                Yo + 1 acompañante / pareja (2 personas)
+                            {% else %}
+                                Yo + {{ n|add:"-1" }} acompañantes ({{ n }} personas)
+                            {% endif %}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+        {% else %}
+            <input type="hidden" name="num_personas" value="1">
+        {% endif %}
+
+        <div class="d-flex flex-column gap-3 mb-3 js-asistentes-container">
+            {% for asis in asistentes_form %}
+                <div class="card border js-asistente-card">
+                    <div class="card-body py-2 px-3">
+                        <div class="small fw-semibold color-texto mb-2 js-asistente-label">
+                            {% if forloop.first %}Titular (tú){% else %}Acompañante {{ forloop.counter0 }}{% endif %}
+                        </div>
+                        <div class="row g-2">
+                            <div class="{% if opciones %}col-md-6{% else %}col-md-7{% endif %}">
+                                <label class="form-label small mb-1">Nombre</label>
+                                <input
+                                    type="text"
+                                    name="asistente_nombre"
+                                    value="{{ asis.nombre }}"
+                                    class="form-control form-control-sm"
+                                    placeholder="{% if forloop.first %}Tu nombre completo{% else %}Nombre del acompañante (opcional){% endif %}"
+                                    maxlength="120"
+                                    {% if forloop.first %}required{% endif %}
+                                >
+                            </div>
+                            {% if opciones %}
+                                <div class="col-md-6">
+                                    <label class="form-label small mb-1">
+                                        Opción / Menú {% if evento.requiere_opcion %}<span class="text-danger">*</span>{% endif %}
+                                    </label>
+                                    <select name="asistente_opcion" class="form-select form-select-sm" {% if evento.requiere_opcion %}required{% endif %}>
+                                        <option value="">— Seleccionar opción —</option>
+                                        {% for opt in opciones %}
+                                            <option value="{{ opt.id }}" {% if asis.opcion_id == opt.id %}selected{% endif %}>
+                                                {{ opt.nombre }}{% if opt.descripcion %} ({{ opt.descripcion }}){% endif %}
+                                            </option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                            {% else %}
+                                <input type="hidden" name="asistente_opcion" value="">
+                            {% endif %}
+                            <div class="col-12">
+                                <label class="form-label small mb-1">Alergias / intolerancias (opcional)</label>
+                                <input
+                                    type="text"
+                                    name="asistente_alergias"
+                                    value="{{ asis.alergias }}"
+                                    class="form-control form-control-sm"
+                                    placeholder="Ej. Celíaco, alérgico a frutos secos, vegetariano…"
+                                    maxlength="250"
+                                >
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+
+        <template class="js-asistente-template">
+            <div class="card border js-asistente-card">
+                <div class="card-body py-2 px-3">
+                    <div class="small fw-semibold color-texto mb-2 js-asistente-label">Acompañante</div>
+                    <div class="row g-2">
+                        <div class="{% if opciones %}col-md-6{% else %}col-md-7{% endif %}">
+                            <label class="form-label small mb-1">Nombre</label>
+                            <input type="text" name="asistente_nombre" class="form-control form-control-sm" placeholder="Nombre del acompañante (opcional)" maxlength="120">
+                        </div>
+                        {% if opciones %}
+                            <div class="col-md-6">
+                                <label class="form-label small mb-1">
+                                    Opción / Menú {% if evento.requiere_opcion %}<span class="text-danger">*</span>{% endif %}
+                                </label>
+                                <select name="asistente_opcion" class="form-select form-select-sm" {% if evento.requiere_opcion %}required{% endif %}>
+                                    <option value="">— Seleccionar opción —</option>
+                                    {% for opt in opciones %}
+                                        <option value="{{ opt.id }}">
+                                            {{ opt.nombre }}{% if opt.descripcion %} ({{ opt.descripcion }}){% endif %}
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        {% else %}
+                            <input type="hidden" name="asistente_opcion" value="">
+                        {% endif %}
+                        <div class="col-12">
+                            <label class="form-label small mb-1">Alergias / intolerancias (opcional)</label>
+                            <input type="text" name="asistente_alergias" class="form-control form-control-sm" placeholder="Ej. Celíaco, alérgico a frutos secos, vegetariano…" maxlength="250">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </template>
+
+        <div class="mb-2">
+            <label for="id_comentarios_evento" class="form-label small fw-semibold mb-1">Comentarios adicionales (opcional)</label>
+            <textarea
+                name="comentarios"
+                id="id_comentarios_evento"
+                rows="2"
+                class="form-control form-control-sm"
+                placeholder="Ej. Necesitamos trona, llegaremos un poco más tarde…"
+                maxlength="1000"
+            >{{ comentarios_val }}</textarea>
+        </div>
+
+        {% if evento.precio_por_persona %}
+            <div class="d-flex justify-content-between align-items-center pt-2 border-top small">
+                <span class="text-body-secondary">Importe total estimado:</span>
+                <strong class="fs-6 color-texto js-importe-estimado">
+                    {% widthratio evento.precio_por_persona 1 num_personas_actual %} €
+                </strong>
+            </div>
+        {% endif %}
+    </div>
+
+    <div class="ogkke-dialog-footer d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+            {% if inscripcion and evento.inscripcion_abierta %}
+                <button
+                    type="submit"
+                    formaction="{% url 'administracion:evento_cancelar_inscripcion' evento.evento_tipo_slug evento.id %}"
+                    formnovalidate
+                    class="btn btn-outline-danger btn-sm"
+                    onclick="return confirm('¿Seguro que deseas cancelar tu inscripción a este evento?');"
+                >
+                    <i class="bi bi-x-octagon me-1" aria-hidden="true"></i>Darme de baja
+                </button>
+            {% endif %}
+        </div>
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-outline-secondary" commandfor="modalInscripcionEvento" command="close">
+                <i class="bi bi-x-circle me-1" aria-hidden="true"></i>Cerrar
+            </button>
+            <button type="submit" class="btn btn-success fw-semibold">
+                <i class="bi bi-check-lg me-1" aria-hidden="true"></i>
+                {% if inscripcion %}Guardar cambios{% else %}Confirmar inscripción{% endif %}
+            </button>
+        </div>
+    </div>
+</form>

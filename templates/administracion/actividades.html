@@ -49,6 +49,8 @@
                             <p class="card-text">{{ actividad.descripcion }}</p>
                         {% endif %}
 
+                        {% include "administracion/partials/evento_inscripcion_badge_y_acciones.html" with ev=actividad %}
+
                         {% if user.is_staff or user.is_superuser %}
                             <div class="d-flex justify-content-end gap-2 mt-3 pt-2 border-top">
                                 <button
@@ -137,6 +139,7 @@
                         {{ form.pais }}
                     </div>
                 </div>
+                {% include "administracion/partials/evento_inscripcion_fields.html" with form_obj=form %}
             </form>
         </div>
         <div class="ogkke-dialog-footer">
@@ -180,6 +183,9 @@
             </button>
         </div>
     </dialog>
+    {% endif %}
+    {% if user.is_authenticated %}
+        {% include "administracion/partials/evento_inscripcion_dialog.html" %}
     {% endif %}
 {% endblock container %}
 

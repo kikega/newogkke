@@ -24,6 +24,10 @@ from administracion.forms import ActividadNuevaForm, ActividadEditForm
 
 # Utilidades
 from administracion.utils import is_ajax
+from administracion.views.inscripciones_eventos import (
+    enriquecer_eventos_con_inscripcion,
+    sincronizar_opciones_evento,
+)
 
 class ActividadesView(InstructorOrStaffRequiredMixin, TemplateView):
     """
@@ -41,7 +45,9 @@ class ActividadesView(InstructorOrStaffRequiredMixin, TemplateView):
 
         # Obtenemos la fecha actual
         hoy = datetime.date.today()
-        context["actividades"] = Actividad.objects.filter(fecha__gte=hoy).order_by('fecha')
+        actividades = list(Actividad.objects.filter(fecha__gte=hoy).order_by('fecha'))
+        enriquecer_eventos_con_inscripcion(actividades, self.request.user)
+        context["actividades"] = actividades
         context['form'] = ActividadNuevaForm()
 
         return context
@@ -65,9 +71,10 @@ class ActividadesView(InstructorOrStaffRequiredMixin, TemplateView):
                 ciudad = form.cleaned_data['ciudad']
                 provincia = form.cleaned_data['provincia']
                 pais = form.cleaned_data['pais'] or 'España'
+                admite_inscripcion = bool(form.cleaned_data.get('admite_inscripcion'))
 
                 # Creamos la nueva actividad
-                Actividad.objects.create(
+                nueva_actividad = Actividad.objects.create(
                     tipo = tipo,
                     titulo = titulo,
                     descripcion = descripcion,
@@ -76,7 +83,15 @@ class ActividadesView(InstructorOrStaffRequiredMixin, TemplateView):
                     ciudad = ciudad,
                     provincia = provincia,
                     pais = pais,
+                    admite_inscripcion = admite_inscripcion,
+                    fecha_limite_inscripcion = form.cleaned_data.get('fecha_limite_inscripcion') if admite_inscripcion else None,
+                    aforo_maximo = form.cleaned_data.get('aforo_maximo') if admite_inscripcion else None,
+                    max_acompanantes = (form.cleaned_data.get('max_acompanantes') or 0) if admite_inscripcion else 0,
+                    requiere_opcion = bool(form.cleaned_data.get('requiere_opcion')) if admite_inscripcion else False,
+                    precio_por_persona = form.cleaned_data.get('precio_por_persona') if admite_inscripcion else None,
                 )
+                if admite_inscripcion:
+                    sincronizar_opciones_evento(nueva_actividad, request.POST, request=request)
                 messages.success(self.request, "¡Actividad creada exitosamente!")
             except Exception as e:
                 messages.error(self.request, f"Ocurrió un error al crear la actividad: {e}")
@@ -108,7 +123,11 @@ class ActividadEditarView(LoginRequiredMixin, UpdateView):
             # Obtenemos el objeto que se está editando (UpdateView lo hace por nosotros)
             self.object = self.get_object()
             form = self.get_form()
-            context = {'form': form, 'actividad': self.object}
+            context = {
+                'form': form,
+                'actividad': self.object,
+                'opciones_evento': list(self.object.opciones_evento.filter(activa=True).order_by('orden', 'id')),
+            }
             
             # Renderizamos solo el formulario parcial y lo devolvemos en un JSON
             html_form = render_to_string(
@@ -125,6 +144,7 @@ class ActividadEditarView(LoginRequiredMixin, UpdateView):
     def form_valid(self, form):
         # Guardamos el objeto
         self.object = form.save()
+        sincronizar_opciones_evento(self.object, self.request.POST, request=self.request)
         
         if is_ajax(self.request):
             # Si es AJAX, devolvemos un JSON indicando que todo fue bien
@@ -138,7 +158,12 @@ class ActividadEditarView(LoginRequiredMixin, UpdateView):
         if is_ajax(self.request):
             # Si es AJAX, renderizamos de nuevo el formulario con los errores
             # y lo devolvemos en un JSON para que el cliente lo muestre.
-            context = {'form': form, 'actividad': self.get_object()}
+            obj = self.get_object()
+            context = {
+                'form': form,
+                'actividad': obj,
+                'opciones_evento': list(obj.opciones_evento.filter(activa=True).order_by('orden', 'id')),
+            }
             html_form = render_to_string(
                 'administracion/modales/modal_actividad_edit_form.html',
                 context,

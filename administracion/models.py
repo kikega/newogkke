@@ -9,8 +9,10 @@ import uuid
 # Django
 from django.conf import settings
 from django.db import models
+from django.db.models import Q
 from django.core.exceptions import ValidationError
 from django.core.validators import FileExtensionValidator, RegexValidator
+from django.utils import timezone
 from django.utils.text import slugify
 
 # Importamos el modelo de Usuario
@@ -464,7 +466,85 @@ class Peticion(models.Model):
     def __str__(self):
         return f'{self.fecha}: {self.titulo} - {self.finalizada}'
 
-class Tablon(models.Model):
+class EventoInscribibleMixin(models.Model):
+    """
+    Mixin abstracto que añade capacidades de inscripción de asistentes,
+    acompañantes y opciones configurables (ej. menús) a Tablon y Actividad.
+    """
+    admite_inscripcion = models.BooleanField(
+        default=False,
+        verbose_name="Admite inscripción",
+        help_text="Activa esta opción para permitir que los usuarios se apunten a este evento."
+    )
+    fecha_limite_inscripcion = models.DateTimeField(
+        blank=True,
+        null=True,
+        verbose_name="Fecha límite de inscripción",
+        help_text="Si se indica, los usuarios no podrán inscribirse ni modificar su reserva pasada esta fecha y hora."
+    )
+    aforo_maximo = models.PositiveIntegerField(
+        blank=True,
+        null=True,
+        verbose_name="Aforo máximo",
+        help_text="Número máximo total de personas (incluyendo acompañantes). Déjalo vacío si no hay límite."
+    )
+    max_acompanantes = models.PositiveSmallIntegerField(
+        default=0,
+        verbose_name="Máximo de acompañantes por usuario",
+        help_text="0 = solo el usuario, 1 = permite pareja/1 acompañante, N = familiar."
+    )
+    requiere_opcion = models.BooleanField(
+        default=False,
+        verbose_name="Requiere elegir opción por persona",
+        help_text="Obliga a seleccionar una opción (ej. menú de comida) para cada persona que asista."
+    )
+    precio_por_persona = models.DecimalField(
+        max_digits=7,
+        decimal_places=2,
+        blank=True,
+        null=True,
+        verbose_name="Precio por persona (€)",
+        help_text="Opcional. Se usará como referencia informativa y para el control de pagos."
+    )
+
+    class Meta:
+        abstract = True
+
+    @property
+    def evento_tipo_slug(self):
+        return 'actividad' if getattr(self, 'es_actividad_general', False) else 'tablon'
+
+    @property
+    def inscripcion_abierta(self):
+        if not self.admite_inscripcion:
+            return False
+        hoy = timezone.localdate()
+        if self.fecha and self.fecha < hoy:
+            return False
+        if self.fecha_limite_inscripcion and timezone.now() > self.fecha_limite_inscripcion:
+            return False
+        return True
+
+    @property
+    def total_asistentes_confirmados(self):
+        return EventoAsistente.objects.filter(
+            inscripcion__estado=EventoInscripcion.ESTADO_CONFIRMADA,
+            **({f'inscripcion__{self.evento_tipo_slug}': self}),
+        ).count()
+
+    @property
+    def plazas_disponibles(self):
+        if self.aforo_maximo is None:
+            return None
+        return max(0, self.aforo_maximo - self.total_asistentes_confirmados)
+
+    @property
+    def esta_completo(self):
+        disponibles = self.plazas_disponibles
+        return disponibles is not None and disponibles <= 0
+
+
+class Tablon(EventoInscribibleMixin):
     """
     Tablón de anuncions para cada Dojo
     """
@@ -505,7 +585,7 @@ class Tablon(models.Model):
     def __str__(self):
         return f'{self.fecha}: {self.titulo}'
 
-class Actividad(models.Model):
+class Actividad(EventoInscribibleMixin):
     """
     Actividades de la asociación OGKKE
     """
@@ -540,6 +620,225 @@ class Actividad(models.Model):
 
     def __str__(self): 
         return f'{self.fecha}: {self.titulo}'
+
+
+class EventoOpcion(models.Model):
+    """
+    Opción seleccionable para cada asistente de un evento (ej. Menú Carne, Menú Pescado,
+    Menú Infantil, talla de camiseta, etc.), aplicable tanto a Tablon como a Actividad.
+    """
+    objects = models.Manager()
+
+    tablon = models.ForeignKey(
+        Tablon,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="opciones_evento",
+        verbose_name="Anuncio de tablón",
+    )
+    actividad = models.ForeignKey(
+        Actividad,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="opciones_evento",
+        verbose_name="Actividad general",
+    )
+    nombre = models.CharField(max_length=120, verbose_name="Nombre de la opción")
+    descripcion = models.CharField(max_length=250, blank=True, default="", verbose_name="Descripción")
+    orden = models.PositiveSmallIntegerField(default=0, verbose_name="Orden")
+    activa = models.BooleanField(default=True, verbose_name="Activa")
+
+    class Meta:
+        verbose_name = "Opción de evento"
+        verbose_name_plural = "Opciones de evento"
+        ordering = ['orden', 'id']
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    (Q(tablon__isnull=False) & Q(actividad__isnull=True))
+                    | (Q(tablon__isnull=True) & Q(actividad__isnull=False))
+                ),
+                name="evento_opcion_exactamente_un_evento",
+            ),
+        ]
+
+    @property
+    def evento(self):
+        return self.tablon or self.actividad
+
+    def clean(self):
+        super().clean()
+        if bool(self.tablon_id) == bool(self.actividad_id):
+            raise ValidationError("La opción debe pertenecer exactamente a un anuncio de Tablón o a una Actividad.")
+
+    def __str__(self):
+        return self.nombre
+
+
+class EventoInscripcion(models.Model):
+    """
+    Reserva / inscripción de un usuario (o alta manual por el instructor/staff)
+    en un evento del Tablón del Dojo o en una Actividad general de OGKKE.
+    """
+    objects = models.Manager()
+
+    ESTADO_CONFIRMADA = 'CONFIRMADA'
+    ESTADO_CANCELADA = 'CANCELADA'
+    ESTADO_CHOICES = (
+        (ESTADO_CONFIRMADA, 'Confirmada'),
+        (ESTADO_CANCELADA, 'Cancelada'),
+    )
+
+    tablon = models.ForeignKey(
+        Tablon,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="inscripciones_evento",
+        verbose_name="Anuncio de tablón",
+    )
+    actividad = models.ForeignKey(
+        Actividad,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="inscripciones_evento",
+        verbose_name="Actividad general",
+    )
+    usuario = models.ForeignKey(
+        Usuario,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="inscripciones_eventos",
+        verbose_name="Usuario",
+    )
+    dojo_origen = models.ForeignKey(
+        Dojo,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="inscripciones_eventos",
+        verbose_name="Dojo de origen",
+    )
+    nombre_contacto = models.CharField(
+        max_length=120,
+        blank=True,
+        default="",
+        verbose_name="Titular / Contacto",
+    )
+    estado = models.CharField(
+        max_length=12,
+        choices=ESTADO_CHOICES,
+        default=ESTADO_CONFIRMADA,
+        db_index=True,
+        verbose_name="Estado",
+    )
+    pagado = models.BooleanField(default=False, verbose_name="Pagado")
+    comentarios = models.TextField(blank=True, default="", verbose_name="Comentarios / Observaciones")
+    creada_manualmente = models.BooleanField(default=False, verbose_name="Alta manual por gestor")
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Inscripción a evento"
+        verbose_name_plural = "Inscripciones a eventos"
+        ordering = ['-creado_en']
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    (Q(tablon__isnull=False) & Q(actividad__isnull=True))
+                    | (Q(tablon__isnull=True) & Q(actividad__isnull=False))
+                ),
+                name="evento_inscripcion_exactamente_un_evento",
+            ),
+            models.UniqueConstraint(
+                fields=['tablon', 'usuario'],
+                condition=Q(tablon__isnull=False, usuario__isnull=False),
+                name="uniq_inscripcion_tablon_usuario",
+            ),
+            models.UniqueConstraint(
+                fields=['actividad', 'usuario'],
+                condition=Q(actividad__isnull=False, usuario__isnull=False),
+                name="uniq_inscripcion_actividad_usuario",
+            ),
+        ]
+
+    @property
+    def evento(self):
+        return self.tablon or self.actividad
+
+    @property
+    def num_asistentes(self):
+        return self.asistentes.count()
+
+    @property
+    def importe_total(self):
+        ev = self.evento
+        if ev and ev.precio_por_persona is not None:
+            return ev.precio_por_persona * self.num_asistentes
+        return None
+
+    def clean(self):
+        super().clean()
+        if bool(self.tablon_id) == bool(self.actividad_id):
+            raise ValidationError("La inscripción debe pertenecer exactamente a un Tablón o a una Actividad.")
+
+    def __str__(self):
+        titular = self.nombre_contacto or (str(self.usuario) if self.usuario else "Sin titular")
+        return f"{titular} -> {self.evento} ({self.get_estado_display()})"
+
+
+class EventoAsistente(models.Model):
+    """
+    Cada persona individual que asiste dentro de una EventoInscripcion
+    (el titular + cada acompañante), con su opción elegida (ej. menú) y alergias.
+    """
+    objects = models.Manager()
+
+    inscripcion = models.ForeignKey(
+        EventoInscripcion,
+        on_delete=models.CASCADE,
+        related_name="asistentes",
+        verbose_name="Inscripción",
+    )
+    es_titular = models.BooleanField(default=False, verbose_name="Es titular")
+    nombre = models.CharField(max_length=120, verbose_name="Nombre del asistente")
+    opcion = models.ForeignKey(
+        EventoOpcion,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="asistentes_elegidos",
+        verbose_name="Opción elegida",
+    )
+    alergias = models.CharField(
+        max_length=250,
+        blank=True,
+        default="",
+        verbose_name="Alergias / Intolerancias",
+    )
+    orden = models.PositiveSmallIntegerField(default=0, verbose_name="Orden")
+
+    class Meta:
+        verbose_name = "Asistente a evento"
+        verbose_name_plural = "Asistentes a eventos"
+        ordering = ['-es_titular', 'orden', 'id']
+
+    def clean(self):
+        super().clean()
+        if self.opcion_id and self.inscripcion_id:
+            if (
+                self.opcion.tablon_id != self.inscripcion.tablon_id
+                or self.opcion.actividad_id != self.inscripcion.actividad_id
+            ):
+                raise ValidationError({'opcion': "La opción elegida no pertenece a este evento."})
+
+    def __str__(self):
+        opcion_txt = f" · {self.opcion.nombre}" if self.opcion_id else ""
+        return f"{self.nombre}{opcion_txt}"
 
 
 class TablonCombinadoList(list):

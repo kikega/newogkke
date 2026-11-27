@@ -1,0 +1,438 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Inscritos · {{ evento.titulo }} · OGKKE{% endblock %}
+
+{% block container %}
+    <nav class="mt-3" aria-label="breadcrumb" style="--bs-breadcrumb-divider: '>';">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{% url 'home' %}">Inicio</a></li>
+            {% if evento.es_actividad_general %}
+                <li class="breadcrumb-item"><a href="{% url 'administracion:actividades' %}">Actividades</a></li>
+            {% else %}
+                <li class="breadcrumb-item"><a href="{% url 'administracion:tablon' %}?dojo={{ evento.dojo_id }}">Tablón · {{ evento.dojo.nombre }}</a></li>
+            {% endif %}
+            <li class="breadcrumb-item active" aria-current="page">Gestión de inscritos</li>
+        </ol>
+    </nav>
+
+    <section class="py-3">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 pb-3 mb-4 border-bottom">
+            <div>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                    {% if evento.es_actividad_general %}
+                        <span class="badge text-bg-warning">OGKKE · Actividad General</span>
+                    {% else %}
+                        <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ evento.dojo.nombre }}</span>
+                    {% endif %}
+                    {% if evento.inscripcion_abierta %}
+                        <span class="badge text-bg-success">Inscripción abierta</span>
+                    {% else %}
+                        <span class="badge text-bg-secondary">Inscripción cerrada</span>
+                    {% endif %}
+                </div>
+                <h1 class="h3 mb-1 color-texto">{{ evento.titulo }}</h1>
+                <p class="text-body-secondary small mb-0 d-flex flex-wrap gap-3">
+                    <span><i class="bi bi-calendar3 me-1 color-texto" aria-hidden="true"></i>{{ evento.fecha|date:"d/m/Y" }}</span>
+                    {% if evento.lugar %}
+                        <span><i class="bi bi-geo-alt-fill me-1 color-texto" aria-hidden="true"></i>{{ evento.lugar }}</span>
+                    {% endif %}
+                    {% if evento.fecha_limite_inscripcion %}
+                        <span><i class="bi bi-clock me-1 color-texto" aria-hidden="true"></i>Límite: {{ evento.fecha_limite_inscripcion|date:"d/m/Y H:i" }}</span>
+                    {% endif %}
+                    {% if evento.precio_por_persona %}
+                        <span><i class="bi bi-tag-fill me-1 color-texto" aria-hidden="true"></i>{{ evento.precio_por_persona }} € / persona</span>
+                    {% endif %}
+                </p>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-warning btn-sm fw-semibold" commandfor="modalInscripcionManual" command="show-modal">
+                    <i class="bi bi-person-plus-fill me-1" aria-hidden="true"></i>Añadir inscripción manual
+                </button>
+                <a href="{% url 'administracion:evento_inscritos_csv' tipo evento.id %}" class="btn btn-outline-success btn-sm">
+                    <i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>Exportar CSV
+                </a>
+                {% if evento.es_actividad_general %}
+                    <a href="{% url 'administracion:actividades' %}" class="btn btn-outline-secondary btn-sm">
+                        <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Volver
+                    </a>
+                {% else %}
+                    <a href="{% url 'administracion:tablon' %}?dojo={{ evento.dojo_id }}" class="btn btn-outline-secondary btn-sm">
+                        <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Volver al tablón
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Resumen ejecutivo para el organizador / restaurante -->
+        <div class="row g-3 mb-4">
+            <div class="col-md-4">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body">
+                        <div class="text-body-secondary small mb-1">Total asistentes confirmados</div>
+                        <div class="display-6 fw-bold color-texto">
+                            {{ total_asistentes }}{% if evento.aforo_maximo %}<span class="fs-5 text-body-secondary"> / {{ evento.aforo_maximo }}</span>{% endif %}
+                        </div>
+                        <div class="small text-body-secondary mt-1">
+                            En {{ total_inscripciones }} reserva{{ total_inscripciones|pluralize }} confirmada{{ total_inscripciones|pluralize }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body">
+                        <div class="text-body-secondary small mb-2">
+                            <i class="bi bi-card-checklist me-1 color-texto" aria-hidden="true"></i>Resumen por opción / menú
+                        </div>
+                        {% if resumen_opciones %}
+                            <ul class="list-unstyled mb-0 small d-flex flex-column gap-1">
+                                {% for opt in resumen_opciones %}
+                                    <li class="d-flex justify-content-between align-items-center">
+                                        <span>
+                                            {{ opt.nombre }}
+                                            {% if not opt.activa %}<span class="badge text-bg-secondary ms-1">Inactiva</span>{% endif %}
+                                        </span>
+                                        <span class="badge text-bg-warning">{{ opt.total }}</span>
+                                    </li>
+                                {% endfor %}
+                                {% if sin_opcion_total %}
+                                    <li class="d-flex justify-content-between align-items-center text-body-secondary">
+                                        <span>Sin opción seleccionada</span>
+                                        <span class="badge text-bg-secondary">{{ sin_opcion_total }}</span>
+                                    </li>
+                                {% endif %}
+                            </ul>
+                        {% else %}
+                            <p class="small text-body-secondary mb-0">Este evento no tiene opciones de menú configuradas.</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body">
+                        <div class="text-body-secondary small mb-2">
+                            <i class="bi bi-cash-coin me-1 color-texto" aria-hidden="true"></i>Control de pagos y alertas
+                        </div>
+                        {% if evento.precio_por_persona %}
+                            <div class="small mb-2">
+                                <div>Recaudado: <strong class="text-success">{{ importe_recaudado|floatformat:2 }} €</strong> de {{ importe_total_evento|floatformat:2 }} €</div>
+                                <div class="text-body-secondary">{{ total_pagadas }} pagada{{ total_pagadas|pluralize }} · {{ total_pendientes }} pendiente{{ total_pendientes|pluralize }}</div>
+                            </div>
+                        {% else %}
+                            <div class="small text-body-secondary mb-2">
+                                Pagadas: <strong>{{ total_pagadas }}</strong> · Pendientes: <strong>{{ total_pendientes }}</strong>
+                            </div>
+                        {% endif %}
+                        <div class="small">
+                            {% if alergias_list %}
+                                <span class="badge text-bg-danger">
+                                    <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>{{ alergias_list|length }} alerta{{ alergias_list|length|pluralize }} de alergias
+                                </span>
+                            {% else %}
+                                <span class="badge bg-success-subtle text-success-emphasis">Sin alergias registradas</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {% if alergias_list %}
+            <div class="alert alert-warning shadow-sm mb-4">
+                <h2 class="h6 fw-bold mb-2">
+                    <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>
+                    Alertas dietéticas / alergias para el restaurante
+                </h2>
+                <ul class="mb-0 small">
+                    {% for item in alergias_list %}
+                        <li>
+                            <strong>{{ item.nombre }}</strong> ({{ item.opcion }}): {{ item.alergias }}
+                        </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% endif %}
+
+        <!-- Tabla de inscripciones -->
+        <div class="card shadow-sm">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h2 class="h6 mb-0 color-texto">Listado de reservas confirmadas</h2>
+                <span class="small text-body-secondary">Uso restringido a gestión del evento (RGPD)</span>
+            </div>
+            {% if inscripciones %}
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 small">
+                        <thead>
+                            <tr>
+                                <th>Titular / Contacto</th>
+                                {% if evento.es_actividad_general %}
+                                    <th>Dojo</th>
+                                {% endif %}
+                                <th>Asistentes y opciones elegidas</th>
+                                <th>Comentarios</th>
+                                {% if evento.precio_por_persona %}
+                                    <th class="text-end">Importe</th>
+                                {% endif %}
+                                <th class="text-center">Pagado</th>
+                                <th class="text-end">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for ins in inscripciones %}
+                                <tr>
+                                    <td>
+                                        <div class="fw-semibold">{{ ins.nombre_contacto }}</div>
+                                        {% if ins.usuario %}
+                                            <div class="text-body-secondary">{{ ins.usuario.email }}</div>
+                                        {% elif ins.creada_manualmente %}
+                                            <span class="badge bg-secondary-subtle text-secondary-emphasis">Alta manual</span>
+                                        {% endif %}
+                                    </td>
+                                    {% if evento.es_actividad_general %}
+                                        <td>{{ ins.dojo_origen.nombre|default:"—" }}</td>
+                                    {% endif %}
+                                    <td>
+                                        <div class="d-flex flex-column gap-1">
+                                            {% for asis in ins.asistentes_list %}
+                                                <div>
+                                                    <span class="fw-medium">{{ asis.nombre }}</span>
+                                                    {% if not asis.es_titular %}
+                                                        <span class="text-body-secondary">(Acomp.)</span>
+                                                    {% endif %}
+                                                    {% if asis.opcion %}
+                                                        <span class="badge text-bg-warning ms-1">{{ asis.opcion.nombre }}</span>
+                                                    {% endif %}
+                                                    {% if asis.alergias %}
+                                                        <span class="badge text-bg-danger ms-1" title="{{ asis.alergias }}">
+                                                            <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>{{ asis.alergias }}
+                                                        </span>
+                                                    {% endif %}
+                                                </div>
+                                            {% endfor %}
+                                        </div>
+                                    </td>
+                                    <td>{{ ins.comentarios|default:"—" }}</td>
+                                    {% if evento.precio_por_persona %}
+                                        <td class="text-end fw-semibold">{{ ins.importe_total|floatformat:2 }} €</td>
+                                    {% endif %}
+                                    <td class="text-center">
+                                        <button
+                                            type="button"
+                                            class="btn btn-sm js-toggle-pagado-btn {% if ins.pagado %}btn-success{% else %}btn-outline-secondary{% endif %}"
+                                            data-toggle-url="{% url 'administracion:evento_toggle_pagado' ins.id %}"
+                                            aria-pressed="{% if ins.pagado %}true{% else %}false{% endif %}"
+                                        >
+                                            {% if ins.pagado %}
+                                                <i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i>Sí
+                                            {% else %}
+                                                Pendiente
+                                            {% endif %}
+                                        </button>
+                                    </td>
+                                    <td class="text-end">
+                                        <form
+                                            method="post"
+                                            action="{% url 'administracion:evento_eliminar_inscripcion' ins.id %}"
+                                            class="d-inline"
+                                            onsubmit="return confirm('¿Cancelar la inscripción de {{ ins.nombre_contacto|escapejs }}?');"
+                                        >
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-outline-danger btn-sm" title="Cancelar inscripción">
+                                                <i class="bi bi-trash-fill" aria-hidden="true"></i>
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="card-body py-4 text-center text-body-secondary">
+                    <i class="bi bi-people fs-3 d-block mb-2 color-texto" aria-hidden="true"></i>
+                    Aún no hay ninguna inscripción confirmada para este evento.
+                </div>
+            {% endif %}
+        </div>
+    </section>
+
+    <!-- Diálogo nativo: Alta manual de inscripción por el gestor -->
+    <dialog class="ogkke-dialog ogkke-dialog-lg" id="modalInscripcionManual" aria-labelledby="modalInscripcionManualLabel">
+        <div class="ogkke-dialog-header">
+            <h2 class="h5 mb-0 color-texto" id="modalInscripcionManualLabel">
+                <i class="bi bi-person-plus-fill me-2" aria-hidden="true"></i>Añadir inscripción manual
+            </h2>
+            <button type="button" class="btn-close" commandfor="modalInscripcionManual" command="close" aria-label="Cerrar"></button>
+        </div>
+        <form method="post" action="{% url 'administracion:evento_inscripcion_manual' tipo evento.id %}" id="formInscripcionManual">
+            {% csrf_token %}
+            <div class="ogkke-dialog-body">
+                <p class="small text-body-secondary">
+                    Útil para inscribir a alumnos menores sin cuenta de usuario, familiares o asistentes confirmados en el dojo.
+                </p>
+
+                <div class="row g-3 mb-3">
+                    <div class="{% if evento.es_actividad_general %}col-md-6{% else %}col-md-8{% endif %}">
+                        <label for="id_manual_contacto" class="form-label small fw-semibold mb-1">Titular / Contacto</label>
+                        <input type="text" name="nombre_contacto" id="id_manual_contacto" class="form-control form-control-sm" placeholder="Nombre y apellidos" maxlength="120" required>
+                    </div>
+                    {% if evento.es_actividad_general %}
+                        <div class="col-md-3">
+                            <label for="id_manual_dojo" class="form-label small fw-semibold mb-1">Dojo</label>
+                            <select name="dojo_origen" id="id_manual_dojo" class="form-select form-select-sm">
+                                <option value="">— Opcional —</option>
+                                {% for dj in dojos %}
+                                    <option value="{{ dj.id }}">{{ dj.nombre }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    {% endif %}
+                    <div class="{% if evento.es_actividad_general %}col-md-3{% else %}col-md-4{% endif %}">
+                        <label for="id_manual_num" class="form-label small fw-semibold mb-1">Nº personas</label>
+                        <select name="num_personas" id="id_manual_num" class="form-select form-select-sm js-manual-num-select">
+                            {% for i in "1234567890"|make_list %}
+                                {% if forloop.counter <= max_personas %}
+                                    <option value="{{ forloop.counter }}">{{ forloop.counter }} persona{{ forloop.counter|pluralize }}</option>
+                                {% endif %}
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <div class="d-flex flex-column gap-2 mb-3 js-manual-asistentes-container">
+                    <div class="card border js-manual-asistente-card">
+                        <div class="card-body py-2 px-3">
+                            <div class="small fw-semibold color-texto mb-1">Persona 1 (Titular)</div>
+                            <div class="row g-2">
+                                <div class="{% if opciones_activas %}col-md-4{% else %}col-md-6{% endif %}">
+                                    <input type="text" name="asistente_nombre" class="form-control form-control-sm" placeholder="Nombre del asistente" maxlength="120" required>
+                                </div>
+                                {% if opciones_activas %}
+                                    <div class="col-md-4">
+                                        <select name="asistente_opcion" class="form-select form-select-sm" {% if evento.requiere_opcion %}required{% endif %}>
+                                            <option value="">— Opción / Menú —</option>
+                                            {% for opt in opciones_activas %}
+                                                <option value="{{ opt.id }}">{{ opt.nombre }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                {% else %}
+                                    <input type="hidden" name="asistente_opcion" value="">
+                                {% endif %}
+                                <div class="{% if opciones_activas %}col-md-4{% else %}col-md-6{% endif %}">
+                                    <input type="text" name="asistente_alergias" class="form-control form-control-sm" placeholder="Alergias (opcional)" maxlength="250">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <template id="tplManualAsistente">
+                    <div class="card border js-manual-asistente-card">
+                        <div class="card-body py-2 px-3">
+                            <div class="small fw-semibold color-texto mb-1 js-manual-label">Acompañante</div>
+                            <div class="row g-2">
+                                <div class="{% if opciones_activas %}col-md-4{% else %}col-md-6{% endif %}">
+                                    <input type="text" name="asistente_nombre" class="form-control form-control-sm" placeholder="Nombre (opcional)" maxlength="120">
+                                </div>
+                                {% if opciones_activas %}
+                                    <div class="col-md-4">
+                                        <select name="asistente_opcion" class="form-select form-select-sm" {% if evento.requiere_opcion %}required{% endif %}>
+                                            <option value="">— Opción / Menú —</option>
+                                            {% for opt in opciones_activas %}
+                                                <option value="{{ opt.id }}">{{ opt.nombre }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                {% else %}
+                                    <input type="hidden" name="asistente_opcion" value="">
+                                {% endif %}
+                                <div class="{% if opciones_activas %}col-md-4{% else %}col-md-6{% endif %}">
+                                    <input type="text" name="asistente_alergias" class="form-control form-control-sm" placeholder="Alergias (opcional)" maxlength="250">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+
+                <div class="mb-2">
+                    <label for="id_manual_comentarios" class="form-label small fw-semibold mb-1">Comentarios (opcional)</label>
+                    <input type="text" name="comentarios" id="id_manual_comentarios" class="form-control form-control-sm" maxlength="1000">
+                </div>
+
+                <div class="form-check">
+                    <input type="checkbox" name="pagado" id="id_manual_pagado" class="form-check-input">
+                    <label for="id_manual_pagado" class="form-check-label small">Marcar como pagado</label>
+                </div>
+            </div>
+            <div class="ogkke-dialog-footer">
+                <button type="button" class="btn btn-outline-secondary" commandfor="modalInscripcionManual" command="close">Cancelar</button>
+                <button type="submit" class="btn btn-warning fw-semibold">
+                    <i class="bi bi-check-lg me-1" aria-hidden="true"></i>Guardar inscripción
+                </button>
+            </div>
+        </form>
+    </dialog>
+{% endblock container %}
+
+{% block script_js %}
+<script>
+    (() => {
+        const csrfInput = document.querySelector('input[name="csrfmiddlewaretoken"]');
+        const csrfToken = csrfInput ? csrfInput.value : "";
+
+        // Toggle AJAX de pagado
+        document.addEventListener("click", (event) => {
+            const btn = event.target.closest(".js-toggle-pagado-btn");
+            if (!btn) return;
+            const url = btn.getAttribute("data-toggle-url");
+            btn.disabled = true;
+
+            fetch(url, {
+                method: "POST",
+                headers: {
+                    "X-Requested-With": "XMLHttpRequest",
+                    "X-CSRFToken": csrfToken,
+                },
+            })
+                .then((res) => res.json())
+                .then((data) => {
+                    if (data.success) {
+                        window.location.reload();
+                    }
+                })
+                .catch(() => {
+                    btn.disabled = false;
+                });
+        });
+
+        // Filas dinámicas en el modal de inscripción manual
+        const manualSelect = document.querySelector(".js-manual-num-select");
+        const manualContainer = document.querySelector(".js-manual-asistentes-container");
+        const manualTpl = document.getElementById("tplManualAsistente");
+
+        manualSelect?.addEventListener("change", () => {
+            if (!manualContainer || !manualTpl) return;
+            const desired = Math.max(1, parseInt(manualSelect.value, 10) || 1);
+            const current = manualContainer.querySelectorAll(".js-manual-asistente-card");
+            if (current.length < desired) {
+                for (let idx = current.length; idx < desired; idx++) {
+                    const clone = manualTpl.content.cloneNode(true);
+                    const lbl = clone.querySelector(".js-manual-label");
+                    if (lbl) lbl.textContent = `Acompañante ${idx}`;
+                    manualContainer.appendChild(clone);
+                }
+            } else if (current.length > desired) {
+                for (let idx = current.length - 1; idx >= desired; idx--) {
+                    current[idx].remove();
+                }
+            }
+        });
+    })();
+</script>
+{% endblock script_js %}

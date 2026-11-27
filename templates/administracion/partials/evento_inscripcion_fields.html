@@ -1,0 +1,89 @@
+{# Bloque reutilizable de configuración de inscripción y opciones de menú para Tablon y Actividad #}
+<div class="border rounded-3 p-3 mt-3 bg-body-tertiary js-inscripcion-config-wrapper">
+    <div class="form-check form-switch mb-0">
+        {{ form_obj.admite_inscripcion }}
+        <label class="form-check-label fw-semibold" for="{{ form_obj.admite_inscripcion.id_for_label }}">
+            <i class="bi bi-people-fill me-1 color-texto" aria-hidden="true"></i>
+            Habilitar inscripción de asistentes (comida, convivencia, evento)
+        </label>
+    </div>
+    <p class="text-body-secondary small mb-0 mt-1">
+        Permite que los usuarios se apunten, indiquen si van con acompañante y elijan menú u opción por persona.
+    </p>
+
+    <div class="js-inscripcion-fields mt-3 pt-3 border-top {% if not form_obj.admite_inscripcion.value %}d-none{% endif %}">
+        <div class="row g-3 mb-3">
+            <div class="col-md-6">
+                <label for="{{ form_obj.fecha_limite_inscripcion.id_for_label }}" class="form-label small fw-semibold mb-1">
+                    Fecha límite de inscripción
+                </label>
+                {{ form_obj.fecha_limite_inscripcion }}
+                <div class="form-text">Opcional. Pasada esta fecha se cierra la autogestión.</div>
+            </div>
+            <div class="col-md-6">
+                <label for="{{ form_obj.aforo_maximo.id_for_label }}" class="form-label small fw-semibold mb-1">
+                    Aforo máximo (plazas totales)
+                </label>
+                {{ form_obj.aforo_maximo }}
+                <div class="form-text">Déjalo vacío si no hay límite de plazas.</div>
+            </div>
+        </div>
+
+        <div class="row g-3 mb-3">
+            <div class="col-md-6">
+                <label for="{{ form_obj.max_acompanantes.id_for_label }}" class="form-label small fw-semibold mb-1">
+                    Máx. acompañantes por usuario
+                </label>
+                {{ form_obj.max_acompanantes }}
+                <div class="form-text">0 = solo el usuario, 1 = permite pareja, 2+ = familiar.</div>
+            </div>
+            <div class="col-md-6">
+                <label for="{{ form_obj.precio_por_persona.id_for_label }}" class="form-label small fw-semibold mb-1">
+                    Precio por persona (€)
+                </label>
+                {{ form_obj.precio_por_persona }}
+                <div class="form-text">Opcional. Informativo y para control de pagos.</div>
+            </div>
+        </div>
+
+        <div class="form-check mb-3">
+            {{ form_obj.requiere_opcion }}
+            <label class="form-check-label small fw-semibold" for="{{ form_obj.requiere_opcion.id_for_label }}">
+                Obligar a elegir una opción por cada persona que se apunte (ej. Menú Carne / Menú Pescado)
+            </label>
+        </div>
+
+        <div class="border-top pt-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <div>
+                    <span class="small fw-semibold">Opciones seleccionables por persona</span>
+                    <div class="form-text mt-0">Ej.: Menú Carne, Menú Pescado, Menú Infantil…</div>
+                </div>
+                <button type="button" class="btn btn-outline-warning btn-sm js-add-opcion-btn">
+                    <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Añadir opción
+                </button>
+            </div>
+
+            <div class="d-flex flex-column gap-2 js-opciones-container">
+                {% if opciones_list %}
+                    {% for opt in opciones_list %}
+                        <div class="row g-2 align-items-center js-opcion-row">
+                            <input type="hidden" name="opcion_id" value="{{ opt.id }}">
+                            <div class="col-md-5">
+                                <input type="text" name="opcion_nombre" value="{{ opt.nombre }}" class="form-control form-control-sm" placeholder="Nombre (ej. Menú Carne)" maxlength="120">
+                            </div>
+                            <div class="col-md-6">
+                                <input type="text" name="opcion_descripcion" value="{{ opt.descripcion }}" class="form-control form-control-sm" placeholder="Detalle opcional (ej. Entrecot + postre)" maxlength="250">
+                            </div>
+                            <div class="col-md-1 text-end">
+                                <button type="button" class="btn btn-outline-danger btn-sm js-remove-opcion-btn" title="Quitar opción" aria-label="Quitar opción">
+                                    <i class="bi bi-x-lg" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>

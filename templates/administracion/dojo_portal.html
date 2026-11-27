@@ -275,7 +275,8 @@
                                 {% if tab.descripcion %}
                                     <p class="card-text mb-3">{{ tab.descripcion }}</p>
                                 {% endif %}
-                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                {% include "administracion/partials/evento_inscripcion_badge_y_acciones.html" with ev=tab %}
+                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
                                     <div>
                                         {% if tab.informacion %}
                                             <a href="{{ tab.informacion.url }}" target="_blank" rel="noopener" class="btn btn-outline-info btn-sm">
@@ -701,5 +702,8 @@
             </button>
         </div>
     </dialog>
+{% endif %}
+{% if user.is_authenticated %}
+    {% include "administracion/partials/evento_inscripcion_dialog.html" %}
 {% endif %}
 {% endblock container %}

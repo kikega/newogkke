@@ -14,6 +14,7 @@ from administracion.views import actividades as actividades_views
 from administracion.views import tablon as tablon_views
 from administracion.views import varios as varios_views
 from administracion.views import directiva as directiva_views
+from administracion.views import inscripciones_eventos as inscripciones_eventos_views
 
 # Asegúrate de tener un namespace
 app_name = 'administracion'
@@ -60,6 +61,14 @@ urlpatterns = [
     path("tablon/", tablon_views.TablonView.as_view(), name="tablon"),
     path("tablon/editar/<int:pk>/", tablon_views.TablonEditarView.as_view(), name="editar_tablon"),
     path("tablon/eliminar/<int:pk>/", tablon_views.TablonEliminarView.as_view(), name="eliminar_tablon"),
+    # Inscripciones a eventos (Tablón local y Actividades generales)
+    path("eventos/<str:tipo>/<int:pk>/inscribirse/", inscripciones_eventos_views.EventoInscribirseView.as_view(), name="evento_inscribirse"),
+    path("eventos/<str:tipo>/<int:pk>/cancelar-inscripcion/", inscripciones_eventos_views.EventoCancelarInscripcionView.as_view(), name="evento_cancelar_inscripcion"),
+    path("eventos/<str:tipo>/<int:pk>/inscritos/", inscripciones_eventos_views.EventoInscritosView.as_view(), name="evento_inscritos"),
+    path("eventos/<str:tipo>/<int:pk>/inscritos/manual/", inscripciones_eventos_views.EventoInscripcionManualView.as_view(), name="evento_inscripcion_manual"),
+    path("eventos/<str:tipo>/<int:pk>/inscritos/csv/", inscripciones_eventos_views.EventoInscritosCSVView.as_view(), name="evento_inscritos_csv"),
+    path("eventos/inscripcion/<int:inscripcion_id>/toggle-pagado/", inscripciones_eventos_views.EventoTogglePagadoView.as_view(), name="evento_toggle_pagado"),
+    path("eventos/inscripcion/<int:inscripcion_id>/eliminar/", inscripciones_eventos_views.EventoEliminarInscripcionView.as_view(), name="evento_eliminar_inscripcion"),
     # Varios
     path("correo/", varios_views.enviar_correo_instructores, name="correo"),
     path("error/<int:error_code>/", varios_views.ErrorView.as_view(), name="errores"),

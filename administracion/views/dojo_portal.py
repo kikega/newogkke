@@ -34,6 +34,7 @@ from administracion.permissions import (
     obtener_dojo_usuario,
     obtener_perfiles_alumno,
 )
+from administracion.views.inscripciones_eventos import enriquecer_eventos_con_inscripcion
 
 
 def usuario_puede_gestionar_dojo(user, dojo):
@@ -93,6 +94,7 @@ class DojoPortalView(View):
         )
         tablon_particulares_qs = Tablon.objects.for_dojo(dojo).order_by("fecha", "id")
         tablon_qs = obtener_tablon_intercalado(tablon_particulares_qs)
+        enriquecer_eventos_con_inscripcion(tablon_qs, request.user)
 
         # Escalafón DAN del Dojo con la fecha del último examen realizado por cada compañero
         ultimo_examen_subquery = (

@@ -26,6 +26,10 @@ from administracion.forms import TablonNuevoForm, TablonEditForm
 
 # Utilidades
 from administracion.utils import enviar_correo_html, validar_cadena, is_ajax
+from administracion.views.inscripciones_eventos import (
+    enriquecer_eventos_con_inscripcion,
+    sincronizar_opciones_evento,
+)
 
 class TablonView(InstructorOrStaffRequiredMixin, TemplateView):
     """
@@ -65,6 +69,7 @@ class TablonView(InstructorOrStaffRequiredMixin, TemplateView):
             )
 
         tablon_intercalado = obtener_tablon_intercalado(tablon_particulares_qs)
+        enriquecer_eventos_con_inscripcion(tablon_intercalado, user)
 
         puede_gestionar = bool(
             user.is_staff
@@ -114,15 +119,24 @@ class TablonView(InstructorOrStaffRequiredMixin, TemplateView):
                         raise PermissionDenied("No tienes permiso para publicar en este tablón de anuncios.")
 
                 # Creamos la nueva notificación
-                Tablon.objects.create(
+                admite_inscripcion = bool(form.cleaned_data.get('admite_inscripcion'))
+                nuevo_tablon = Tablon.objects.create(
                     dojo = dojo,
                     fecha = fecha,
                     tipo = tipo,
                     titulo = titulo,
                     descripcion = descripcion,
                     lugar = lugar,
-                    informacion = informacion
+                    informacion = informacion,
+                    admite_inscripcion = admite_inscripcion,
+                    fecha_limite_inscripcion = form.cleaned_data.get('fecha_limite_inscripcion') if admite_inscripcion else None,
+                    aforo_maximo = form.cleaned_data.get('aforo_maximo') if admite_inscripcion else None,
+                    max_acompanantes = (form.cleaned_data.get('max_acompanantes') or 0) if admite_inscripcion else 0,
+                    requiere_opcion = bool(form.cleaned_data.get('requiere_opcion')) if admite_inscripcion else False,
+                    precio_por_persona = form.cleaned_data.get('precio_por_persona') if admite_inscripcion else None,
                 )
+                if admite_inscripcion:
+                    sincronizar_opciones_evento(nuevo_tablon, request.POST, request=request)
 
                 messages.success(self.request, "¡Notificación creada exitosamente!")
                 next_url = request.POST.get('next')
@@ -178,7 +192,11 @@ class TablonEditarView(LoginRequiredMixin, UpdateView):
             # Obtenemos el objeto que se está editando (UpdateView lo hace por nosotros)
             self.object = self.get_object()
             form = self.get_form()
-            context = {'form': form, 'tablon': self.object}
+            context = {
+                'form': form,
+                'tablon': self.object,
+                'opciones_evento': list(self.object.opciones_evento.filter(activa=True).order_by('orden', 'id')),
+            }
             
             # Renderizamos solo el formulario parcial y lo devolvemos en un JSON
             html_form = render_to_string(
@@ -195,6 +213,7 @@ class TablonEditarView(LoginRequiredMixin, UpdateView):
     def form_valid(self, form):
         # Guardamos el objeto
         self.object = form.save()
+        sincronizar_opciones_evento(self.object, self.request.POST, request=self.request)
         
         if is_ajax(self.request):
             # Si es AJAX, devolvemos un JSON indicando que todo fue bien
@@ -208,7 +227,12 @@ class TablonEditarView(LoginRequiredMixin, UpdateView):
         if is_ajax(self.request):
             # Si es AJAX, renderizamos de nuevo el formulario con los errores
             # y lo devolvemos en un JSON para que el cliente lo muestre.
-            context = {'form': form, 'tablon': self.get_object()}
+            obj = self.get_object()
+            context = {
+                'form': form,
+                'tablon': obj,
+                'opciones_evento': list(obj.opciones_evento.filter(activa=True).order_by('orden', 'id')),
+            }
             html_form = render_to_string(
                 'administracion/modales/modal_tablon_edit_form.html',
                 context,

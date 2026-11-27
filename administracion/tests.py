@@ -884,6 +884,249 @@ class AdministracionSecurityTests(TestCase):
         self.assertTrue(self.cursillo.alumnos.filter(pk=nuevo_dan.pk).exists())
         self.assertTrue(Examen.objects.filter(alumno=nuevo_dan, evento=self.cursillo, grado=1).exists())
 
+    def test_inscripciones_eventos_tablon_y_actividad_flujo_completo(self):
+        """
+        Verifica el flujo completo de inscripciones a eventos (comidas, acompañantes y menús)
+        tanto en anuncios locales del Tablón del Dojo (Tablon) como en Actividades generales (Actividad):
+        - Publicación con opciones configurables y aforo.
+        - Inscripción con pareja y elección de menú individual + alergias + email de confirmación.
+        - Aislamiento multi-tenant (usuarios de otro Dojo bloqueados en Tablon local, permitidos en Actividad general).
+        - Control de aforo máximo y cierre por fecha límite.
+        - Panel de gestión de inscritos (resumen por menú, alergias, toggle pagado, alta manual y exportación CSV).
+        - Protección de opciones en uso al editar el evento (desactivación segura).
+        """
+        from django.core import mail
+        from django.utils import timezone
+        from administracion.models import EventoAsistente, EventoInscripcion, EventoOpcion
+
+        fecha_evento = datetime.date.today() + datetime.timedelta(days=15)
+        fecha_limite = (timezone.now() + datetime.timedelta(days=10)).strftime('%Y-%m-%dT%H:%M')
+
+        # 1. Instructor publica comida del Dojo con 2 opciones de menú y aforo de 3 plazas
+        self.client.force_login(self.instructor_user)
+        res_create = self.client.post(reverse('administracion:tablon'), {
+            'dojo': self.dojo.pk,
+            'tipo': 'Comida',
+            'titulo': 'Comida de Navidad del Dojo',
+            'descripcion': 'Comida anual tras el entrenamiento.',
+            'fecha': fecha_evento.isoformat(),
+            'lugar': 'Restaurante Sakura',
+            'admite_inscripcion': 'on',
+            'fecha_limite_inscripcion': fecha_limite,
+            'aforo_maximo': '3',
+            'max_acompanantes': '1',
+            'requiere_opcion': 'on',
+            'precio_por_persona': '25.00',
+            'opcion_id': ['', ''],
+            'opcion_nombre': ['Menú Carne', 'Menú Pescado'],
+            'opcion_descripcion': ['Entrecot a la brasa', 'Lubina al horno'],
+        })
+        self.assertEqual(res_create.status_code, 302)
+
+        comida_dojo = Tablon.objects.get(titulo='Comida de Navidad del Dojo')
+        self.assertTrue(comida_dojo.admite_inscripcion)
+        self.assertEqual(comida_dojo.max_acompanantes, 1)
+        self.assertEqual(comida_dojo.aforo_maximo, 3)
+        opciones = list(comida_dojo.opciones_evento.order_by('orden'))
+        self.assertEqual([o.nombre for o in opciones], ['Menú Carne', 'Menú Pescado'])
+        menu_carne, menu_pescado = opciones[0], opciones[1]
+
+        # 2. Alumno regular del mismo Dojo ve la comida en su portal y se apunta con su pareja (2 plazas)
+        self.client.force_login(self.regular_user)
+        portal_res = self.client.get(reverse('administracion:dojo_portal', kwargs={'slug': self.dojo.slug}))
+        self.assertEqual(portal_res.status_code, 200)
+        self.assertContains(portal_res, 'Comida de Navidad del Dojo')
+        self.assertContains(portal_res, 'Apuntarme')
+
+        inscribirse_url = reverse('administracion:evento_inscribirse', kwargs={'tipo': 'tablon', 'pk': comida_dojo.pk})
+        mail.outbox.clear()
+        res_ins = self.client.post(
+            inscribirse_url,
+            {
+                'num_personas': '2',
+                'asistente_nombre': ['Regular Alumno', 'Pareja Regular'],
+                'asistente_opcion': [str(menu_carne.id), str(menu_pescado.id)],
+                'asistente_alergias': ['', 'Celíaco'],
+                'comentarios': 'Mesa cerca de la ventana',
+            },
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(res_ins.status_code, 200)
+        self.assertTrue(res_ins.json()['success'])
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn('Comida de Navidad del Dojo', mail.outbox[0].subject)
+
+        inscripcion_reg = EventoInscripcion.objects.get(tablon=comida_dojo, usuario=self.regular_user)
+        self.assertEqual(inscripcion_reg.asistentes.count(), 2)
+        self.assertEqual(comida_dojo.total_asistentes_confirmados, 2)
+        self.assertEqual(comida_dojo.plazas_disponibles, 1)
+
+        # 3. Alumno de OTRO Dojo no puede inscribirse en un Tablon ajeno (403)
+        otro_user = User.objects.create_user(email='otro.dojo@test.com', password='SecurePassword123!')
+        Alumno.objects.create(
+            usuario=otro_user,
+            nombre='Carlos',
+            apellidos='Externo',
+            dojo=self.other_dojo,
+            instructor=False,
+            grado=1,
+            activo=True,
+        )
+        self.client.force_login(otro_user)
+        res_ajeno = self.client.post(inscribirse_url, {
+            'num_personas': '1',
+            'asistente_nombre': ['Carlos Externo'],
+            'asistente_opcion': [str(menu_carne.id)],
+            'asistente_alergias': [''],
+        })
+        self.assertEqual(res_ajeno.status_code, 403)
+
+        # 4. Control de aforo: instructor del mismo Dojo intenta apuntar 2 plazas cuando solo queda 1 -> rechazado (400)
+        self.client.force_login(self.instructor_user)
+        res_over = self.client.post(
+            inscribirse_url,
+            {
+                'num_personas': '2',
+                'asistente_nombre': ['Instructor', 'Pareja Inst'],
+                'asistente_opcion': [str(menu_carne.id), str(menu_carne.id)],
+                'asistente_alergias': ['', ''],
+            },
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(res_over.status_code, 400)
+        self.assertFalse(res_over.json()['success'])
+
+        # Con 1 plaza sí cabe (total 3/3)
+        res_ok = self.client.post(
+            inscribirse_url,
+            {
+                'num_personas': '1',
+                'asistente_nombre': ['Instructor'],
+                'asistente_opcion': [str(menu_carne.id)],
+                'asistente_alergias': [''],
+            },
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(res_ok.status_code, 200)
+        self.assertEqual(comida_dojo.total_asistentes_confirmados, 3)
+
+        # 5. Panel de gestión del instructor: resumen por menú, alergias, toggle pagado y CSV
+        inscritos_url = reverse('administracion:evento_inscritos', kwargs={'tipo': 'tablon', 'pk': comida_dojo.pk})
+        csv_url = reverse('administracion:evento_inscritos_csv', kwargs={'tipo': 'tablon', 'pk': comida_dojo.pk})
+
+        # El alumno regular NO puede ver el panel ni exportar CSV (RGPD -> 403)
+        self.client.force_login(self.regular_user)
+        self.assertEqual(self.client.get(inscritos_url).status_code, 403)
+        self.assertEqual(self.client.get(csv_url).status_code, 403)
+
+        # El instructor sí accede
+        self.client.force_login(self.instructor_user)
+        panel_res = self.client.get(inscritos_url)
+        self.assertEqual(panel_res.status_code, 200)
+        self.assertEqual(panel_res.context['total_asistentes'], 3)
+        resumen_map = {r['nombre']: r['total'] for r in panel_res.context['resumen_opciones']}
+        self.assertEqual(resumen_map['Menú Carne'], 2)
+        self.assertEqual(resumen_map['Menú Pescado'], 1)
+        self.assertContains(panel_res, 'Celíaco')
+
+        # Toggle pagado AJAX
+        toggle_url = reverse('administracion:evento_toggle_pagado', kwargs={'inscripcion_id': inscripcion_reg.pk})
+        res_pagado = self.client.post(toggle_url, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+        self.assertEqual(res_pagado.status_code, 200)
+        self.assertTrue(res_pagado.json()['pagado'])
+        inscripcion_reg.refresh_from_db()
+        self.assertTrue(inscripcion_reg.pagado)
+
+        # Exportación CSV
+        csv_res = self.client.get(csv_url)
+        self.assertEqual(csv_res.status_code, 200)
+        self.assertIn('text/csv', csv_res['Content-Type'])
+        csv_content = csv_res.content.decode('utf-8-sig')
+        self.assertIn('Pareja Regular', csv_content)
+        self.assertIn('Menú Pescado', csv_content)
+        self.assertIn('Celíaco', csv_content)
+
+        # 6. Editar evento quitando una opción ya elegida ("Menú Pescado") -> se desactiva sin error ProtectedError
+        edit_url = reverse('administracion:editar_tablon', kwargs={'pk': comida_dojo.pk})
+        res_edit = self.client.post(
+            edit_url,
+            {
+                'tipo': 'Comida',
+                'titulo': 'Comida de Navidad del Dojo',
+                'descripcion': 'Actualizada',
+                'fecha': fecha_evento.isoformat(),
+                'lugar': 'Restaurante Sakura',
+                'admite_inscripcion': 'on',
+                'fecha_limite_inscripcion': fecha_limite,
+                'aforo_maximo': '10',
+                'max_acompanantes': '1',
+                'requiere_opcion': 'on',
+                'precio_por_persona': '25.00',
+                'opcion_id': [str(menu_carne.id)],
+                'opcion_nombre': ['Menú Carne'],
+                'opcion_descripcion': ['Entrecot'],
+            },
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(res_edit.status_code, 200)
+        menu_pescado.refresh_from_db()
+        self.assertFalse(menu_pescado.activa)
+
+        # 7. Actividad general OGKKE con comida asociada: usuarios de cualquier Dojo pueden apuntarse
+        self.client.force_login(self.staff_user)
+        res_act = self.client.post(reverse('administracion:actividades'), {
+            'tipo': 'Entrenamiento y Comida',
+            'titulo': 'Entrenamiento Nacional + Comida',
+            'descripcion': 'Entreno matinal y comida de hermandad.',
+            'fecha': fecha_evento.isoformat(),
+            'lugar': 'Pabellón Central',
+            'ciudad': 'Madrid',
+            'provincia': 'Madrid',
+            'pais': 'España',
+            'admite_inscripcion': 'on',
+            'max_acompanantes': '1',
+            'requiere_opcion': 'on',
+            'opcion_id': ['', ''],
+            'opcion_nombre': ['Paella', 'Solomillo'],
+            'opcion_descripcion': ['', ''],
+        })
+        self.assertEqual(res_act.status_code, 302)
+        act_comida = Actividad.objects.get(titulo='Entrenamiento Nacional + Comida')
+        opt_paella = EventoOpcion.objects.get(actividad=act_comida, nombre='Paella')
+
+        # Usuario del otro Dojo SÍ puede inscribirse en la Actividad general
+        self.client.force_login(otro_user)
+        res_act_ins = self.client.post(
+            reverse('administracion:evento_inscribirse', kwargs={'tipo': 'actividad', 'pk': act_comida.pk}),
+            {
+                'num_personas': '2',
+                'asistente_nombre': ['Carlos Externo', 'Acompañante Carlos'],
+                'asistente_opcion': [str(opt_paella.id), str(opt_paella.id)],
+                'asistente_alergias': ['', ''],
+            },
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(res_act_ins.status_code, 200)
+        self.assertEqual(act_comida.total_asistentes_confirmados, 2)
+
+        # 8. Fecha límite vencida bloquea nuevas modificaciones/cancelaciones del usuario
+        comida_dojo.fecha_limite_inscripcion = timezone.now() - datetime.timedelta(hours=1)
+        comida_dojo.save(update_fields=['fecha_limite_inscripcion'])
+        self.client.force_login(self.regular_user)
+        res_closed = self.client.post(
+            inscribirse_url,
+            {
+                'num_personas': '1',
+                'asistente_nombre': ['Regular Alumno'],
+                'asistente_opcion': [str(menu_carne.id)],
+                'asistente_alergias': [''],
+            },
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(res_closed.status_code, 400)
+        self.assertFalse(res_closed.json()['success'])
+
+
 
 
 

@@ -64,12 +64,35 @@ class PeticionAdmin(admin.ModelAdmin):
     list_filter = ('dojo', 'finalizada')
 
 class ActividadAdmin(admin.ModelAdmin):
-    list_display = ('fecha', 'titulo', 'lugar', 'ciudad', 'pais')
-    list_filter = ('fecha', 'lugar', 'ciudad', 'pais')
+    list_display = ('fecha', 'titulo', 'lugar', 'ciudad', 'pais', 'admite_inscripcion', 'aforo_maximo')
+    list_filter = ('fecha', 'lugar', 'ciudad', 'pais', 'admite_inscripcion')
 
 class TablonAdmin(admin.ModelAdmin):
-    list_display = ('fecha', 'dojo', 'titulo')
-    list_filter = ('dojo',)
+    list_display = ('fecha', 'dojo', 'titulo', 'admite_inscripcion', 'aforo_maximo')
+    list_filter = ('dojo', 'admite_inscripcion')
+
+
+class EventoAsistenteInline(admin.TabularInline):
+    model = EventoAsistente
+    extra = 0
+    fields = ('es_titular', 'nombre', 'opcion', 'alergias', 'orden')
+
+
+class EventoInscripcionAdmin(admin.ModelAdmin):
+    list_display = ('evento_str', 'nombre_contacto', 'usuario', 'dojo_origen', 'estado', 'pagado', 'creado_en')
+    list_filter = ('estado', 'pagado', 'creada_manualmente', 'dojo_origen')
+    search_fields = ('nombre_contacto', 'usuario__email', 'comentarios')
+    inlines = [EventoAsistenteInline]
+
+    def evento_str(self, obj):
+        return str(obj.evento)
+    evento_str.short_description = "Evento"
+
+
+class EventoOpcionAdmin(admin.ModelAdmin):
+    list_display = ('nombre', 'tablon', 'actividad', 'orden', 'activa')
+    list_filter = ('activa',)
+    search_fields = ('nombre', 'descripcion')
 
 class CargoDirectivoAdmin(admin.ModelAdmin):
     list_display = ('nombre', 'orden_jerarquico')
@@ -163,5 +186,7 @@ admin.site.register(Examen, ExamenAdmin)
 admin.site.register(Peticion, PeticionAdmin)
 admin.site.register(Actividad, ActividadAdmin)
 admin.site.register(Tablon, TablonAdmin)
+admin.site.register(EventoOpcion, EventoOpcionAdmin)
+admin.site.register(EventoInscripcion, EventoInscripcionAdmin)
 admin.site.register(MiembroDirectiva, MiembroDirectivaAdmin)
 admin.site.register(CargoDirectivo, CargoDirectivoAdmin)

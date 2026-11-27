@@ -48,6 +48,7 @@
                 {{ form.pais }}
             </div>
         </div>
+        {% include "administracion/partials/evento_inscripcion_fields.html" with form_obj=form opciones_list=opciones_evento %}
     </div>
     <div class="ogkke-dialog-footer">
         <button type="button" class="btn btn-outline-secondary" commandfor="modalEditarActividad" command="close">
