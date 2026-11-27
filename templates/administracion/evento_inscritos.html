@@ -273,25 +273,63 @@
             {% csrf_token %}
             <div class="ogkke-dialog-body">
                 <p class="small text-body-secondary">
-                    Útil para inscribir a alumnos menores sin cuenta de usuario, familiares o asistentes confirmados en el dojo.
+                    Selecciona un alumno pendiente de inscripción (solo aparecen quienes aún no están apuntados) o elige <em>Invitado externo</em>.
                 </p>
 
                 <div class="row g-3 mb-3">
-                    <div class="{% if evento.es_actividad_general %}col-md-6{% else %}col-md-8{% endif %}">
-                        <label for="id_manual_contacto" class="form-label small fw-semibold mb-1">Titular / Contacto</label>
-                        <input type="text" name="nombre_contacto" id="id_manual_contacto" class="form-control form-control-sm" placeholder="Nombre y apellidos" maxlength="120" required>
-                    </div>
                     {% if evento.es_actividad_general %}
-                        <div class="col-md-3">
-                            <label for="id_manual_dojo" class="form-label small fw-semibold mb-1">Dojo</label>
-                            <select name="dojo_origen" id="id_manual_dojo" class="form-select form-select-sm">
-                                <option value="">— Opcional —</option>
+                        <div class="col-md-4">
+                            <label for="id_manual_dojo" class="form-label small fw-semibold mb-1">Filtrar / Dojo</label>
+                            <select name="dojo_origen" id="id_manual_dojo" class="form-select form-select-sm js-manual-dojo-filter">
+                                <option value="">— Todos los dojos —</option>
                                 {% for dj in dojos %}
                                     <option value="{{ dj.id }}">{{ dj.nombre }}</option>
                                 {% endfor %}
                             </select>
                         </div>
                     {% endif %}
+                    <div class="{% if evento.es_actividad_general %}col-md-5{% else %}col-md-8{% endif %}">
+                        <label for="id_manual_alumno" class="form-label small fw-semibold mb-1">
+                            Alumno {% if not evento.es_actividad_general %}de {{ evento.dojo.nombre }}{% endif %}
+                        </label>
+                        <select name="alumno_selector" id="id_manual_alumno" class="form-select form-select-sm js-manual-alumno-select" required>
+                            <option value="">— Seleccionar alumno —</option>
+                            {% if alumnos_dan_disponibles %}
+                                <optgroup label="Cinturones Negros (DAN)">
+                                    {% for al in alumnos_dan_disponibles %}
+                                        <option
+                                            value="dan:{{ al.id }}"
+                                            data-nombre="{{ al.nombre }} {{ al.apellidos }}"
+                                            data-dojo-id="{{ al.dojo_id }}"
+                                        >
+                                            {% if evento.es_actividad_general %}[{{ al.dojo.nombre }}] {% endif %}{{ al.apellidos }}, {{ al.nombre }}{% if al.grado %} · {{ al.grado }}º DAN{% endif %}
+                                        </option>
+                                    {% endfor %}
+                                </optgroup>
+                            {% endif %}
+                            {% if alumnos_color_disponibles %}
+                                <optgroup label="Cinturones de Color (Kyu)">
+                                    {% for alc in alumnos_color_disponibles %}
+                                        <option
+                                            value="color:{{ alc.id }}"
+                                            data-nombre="{{ alc.nombre }} {{ alc.apellidos }}"
+                                            data-dojo-id="{{ alc.dojo_id }}"
+                                        >
+                                            {% if evento.es_actividad_general %}[{{ alc.dojo.nombre }}] {% endif %}{{ alc.apellidos }}, {{ alc.nombre }} · {{ alc.grado_actual.nombre }}
+                                        </option>
+                                    {% endfor %}
+                                </optgroup>
+                            {% endif %}
+                            <optgroup label="Otros">
+                                <option value="externo">Invitado externo / sin ficha (escribir nombre)</option>
+                            </optgroup>
+                        </select>
+                        {% if not alumnos_dan_disponibles and not alumnos_color_disponibles %}
+                            <div class="form-text text-warning-emphasis">
+                                Todos los alumnos activos ya están inscritos. Puedes añadir un invitado externo si lo necesitas.
+                            </div>
+                        {% endif %}
+                    </div>
                     <div class="{% if evento.es_actividad_general %}col-md-3{% else %}col-md-4{% endif %}">
                         <label for="id_manual_num" class="form-label small fw-semibold mb-1">Nº personas</label>
                         <select name="num_personas" id="id_manual_num" class="form-select form-select-sm js-manual-num-select">
@@ -304,13 +342,18 @@
                     </div>
                 </div>
 
+                <div class="mb-3 d-none js-manual-externo-wrapper">
+                    <label for="id_manual_contacto" class="form-label small fw-semibold mb-1">Nombre del invitado externo</label>
+                    <input type="text" name="nombre_contacto" id="id_manual_contacto" class="form-control form-control-sm" placeholder="Nombre y apellidos" maxlength="120">
+                </div>
+
                 <div class="d-flex flex-column gap-2 mb-3 js-manual-asistentes-container">
                     <div class="card border js-manual-asistente-card">
                         <div class="card-body py-2 px-3">
                             <div class="small fw-semibold color-texto mb-1">Persona 1 (Titular)</div>
                             <div class="row g-2">
                                 <div class="{% if opciones_activas %}col-md-4{% else %}col-md-6{% endif %}">
-                                    <input type="text" name="asistente_nombre" class="form-control form-control-sm" placeholder="Nombre del asistente" maxlength="120" required>
+                                    <input type="text" name="asistente_nombre" id="id_manual_titular_nombre" class="form-control form-control-sm" placeholder="Se rellena al seleccionar alumno" maxlength="120" required readonly>
                                 </div>
                                 {% if opciones_activas %}
                                     <div class="col-md-4">
@@ -409,6 +452,75 @@
                 .catch(() => {
                     btn.disabled = false;
                 });
+        });
+
+        // Selector de alumno en inscripción manual (autocompletado sin errores + filtro por dojo en actividades generales)
+        const alumnoSelect = document.querySelector(".js-manual-alumno-select");
+        const dojoFilter = document.querySelector(".js-manual-dojo-filter");
+        const externoWrapper = document.querySelector(".js-manual-externo-wrapper");
+        const externoInput = document.getElementById("id_manual_contacto");
+        const titularInput = document.getElementById("id_manual_titular_nombre");
+
+        function syncManualAlumno() {
+            if (!alumnoSelect || !titularInput) return;
+            const selectedOpt = alumnoSelect.options[alumnoSelect.selectedIndex];
+            const val = alumnoSelect.value;
+
+            if (val === "externo") {
+                externoWrapper?.classList.remove("d-none");
+                if (externoInput) {
+                    externoInput.required = true;
+                    externoInput.focus();
+                }
+                titularInput.readOnly = false;
+                titularInput.placeholder = "Nombre del invitado externo";
+                titularInput.value = externoInput?.value || "";
+            } else if (val) {
+                externoWrapper?.classList.add("d-none");
+                if (externoInput) {
+                    externoInput.required = false;
+                    externoInput.value = "";
+                }
+                const nombre = selectedOpt?.getAttribute("data-nombre") || "";
+                titularInput.value = nombre;
+                titularInput.readOnly = true;
+
+                const optDojoId = selectedOpt?.getAttribute("data-dojo-id");
+                if (dojoFilter && optDojoId && !dojoFilter.value) {
+                    dojoFilter.value = optDojoId;
+                }
+            } else {
+                externoWrapper?.classList.add("d-none");
+                if (externoInput) {
+                    externoInput.required = false;
+                    externoInput.value = "";
+                }
+                titularInput.value = "";
+                titularInput.readOnly = true;
+                titularInput.placeholder = "Se rellena al seleccionar alumno";
+            }
+        }
+
+        alumnoSelect?.addEventListener("change", syncManualAlumno);
+        externoInput?.addEventListener("input", () => {
+            if (alumnoSelect?.value === "externo" && titularInput) {
+                titularInput.value = externoInput.value;
+            }
+        });
+
+        dojoFilter?.addEventListener("change", () => {
+            if (!alumnoSelect) return;
+            const dojoId = dojoFilter.value;
+            Array.from(alumnoSelect.options).forEach((opt) => {
+                const optDojoId = opt.getAttribute("data-dojo-id");
+                if (!optDojoId) return;
+                opt.hidden = Boolean(dojoId && optDojoId !== dojoId);
+            });
+            const currentOpt = alumnoSelect.options[alumnoSelect.selectedIndex];
+            if (currentOpt?.hidden) {
+                alumnoSelect.value = "";
+                syncManualAlumno();
+            }
         });
 
         // Filas dinámicas en el modal de inscripción manual

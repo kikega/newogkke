@@ -715,6 +715,22 @@ class EventoInscripcion(models.Model):
         related_name="inscripciones_eventos",
         verbose_name="Usuario",
     )
+    alumno = models.ForeignKey(
+        Alumno,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="inscripciones_eventos",
+        verbose_name="Alumno (DAN)",
+    )
+    alumno_color = models.ForeignKey(
+        "AlumnoColor",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="inscripciones_eventos",
+        verbose_name="Alumno de Color (Kyu)",
+    )
     dojo_origen = models.ForeignKey(
         Dojo,
         on_delete=models.SET_NULL,

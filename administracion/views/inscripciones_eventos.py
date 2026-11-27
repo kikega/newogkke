@@ -13,7 +13,7 @@ from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import Count, ProtectedError
+from django.db.models import Count, ProtectedError, Q
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.template.loader import render_to_string
@@ -24,6 +24,8 @@ from django.views.generic import TemplateView
 # App administracion
 from administracion.models import (
     Actividad,
+    Alumno,
+    AlumnoColor,
     Dojo,
     EventoAsistente,
     EventoInscripcion,
@@ -550,12 +552,15 @@ class EventoInscribirseView(LoginRequiredMixin, View):
                 next_url = request.POST.get('next')
                 return redirect(next_url if (next_url and next_url.startswith('/')) else 'administracion:tablon')
 
+            alumno_dan, alumno_color = obtener_perfiles_alumno(request.user)
             dojo_origen = obtener_dojo_usuario(request.user) or getattr(evento, 'dojo', None)
             titular_nombre = asistentes_limpios[0]['nombre'] if asistentes_limpios else nombre_default
 
             if inscripcion is None:
                 inscripcion = EventoInscripcion.objects.create(
                     usuario=request.user,
+                    alumno=alumno_dan,
+                    alumno_color=alumno_color,
                     dojo_origen=dojo_origen,
                     nombre_contacto=titular_nombre,
                     estado=EventoInscripcion.ESTADO_CONFIRMADA,
@@ -564,11 +569,16 @@ class EventoInscribirseView(LoginRequiredMixin, View):
                     **fk_filter,
                 )
             else:
+                inscripcion.alumno = alumno_dan
+                inscripcion.alumno_color = alumno_color
                 inscripcion.dojo_origen = dojo_origen
                 inscripcion.nombre_contacto = titular_nombre
                 inscripcion.estado = EventoInscripcion.ESTADO_CONFIRMADA
                 inscripcion.comentarios = comentarios
-                inscripcion.save(update_fields=['dojo_origen', 'nombre_contacto', 'estado', 'comentarios', 'actualizado_en'])
+                inscripcion.save(update_fields=[
+                    'alumno', 'alumno_color', 'dojo_origen', 'nombre_contacto',
+                    'estado', 'comentarios', 'actualizado_en',
+                ])
                 inscripcion.asistentes.all().delete()
 
             EventoAsistente.objects.bulk_create([
@@ -709,6 +719,29 @@ class EventoInscritosView(LoginRequiredMixin, TemplateView):
             else None
         )
 
+        # Alumnos disponibles para inscripción manual (excluyendo los ya inscritos confirmados)
+        inscritos_usuario_ids = {ins.usuario_id for ins in inscripciones if ins.usuario_id}
+        inscritos_alumno_ids = {ins.alumno_id for ins in inscripciones if ins.alumno_id}
+        inscritos_alumno_color_ids = {ins.alumno_color_id for ins in inscripciones if ins.alumno_color_id}
+
+        alumnos_dan_qs = Alumno.objects.filter(activo=True).select_related('dojo')
+        alumnos_color_qs = AlumnoColor.objects.filter(activo=True).select_related('dojo', 'grado_actual')
+
+        if not evento.es_actividad_general:
+            alumnos_dan_qs = alumnos_dan_qs.filter(dojo=evento.dojo).order_by('apellidos', 'nombre')
+            alumnos_color_qs = alumnos_color_qs.filter(dojo=evento.dojo).order_by('apellidos', 'nombre')
+        else:
+            alumnos_dan_qs = alumnos_dan_qs.order_by('dojo__nombre', 'apellidos', 'nombre')
+            alumnos_color_qs = alumnos_color_qs.order_by('dojo__nombre', 'apellidos', 'nombre')
+
+        if inscritos_alumno_ids:
+            alumnos_dan_qs = alumnos_dan_qs.exclude(id__in=inscritos_alumno_ids)
+        if inscritos_alumno_color_ids:
+            alumnos_color_qs = alumnos_color_qs.exclude(id__in=inscritos_alumno_color_ids)
+        if inscritos_usuario_ids:
+            alumnos_dan_qs = alumnos_dan_qs.exclude(usuario_id__in=inscritos_usuario_ids)
+            alumnos_color_qs = alumnos_color_qs.exclude(usuario_id__in=inscritos_usuario_ids)
+
         context.update({
             'evento': evento,
             'tipo': self.tipo,
@@ -725,6 +758,8 @@ class EventoInscritosView(LoginRequiredMixin, TemplateView):
             'opciones_activas': [o for o in opciones_todas if o.activa],
             'dojos': Dojo.objects.all().order_by('nombre') if evento.es_actividad_general else [],
             'max_personas': max(1, 1 + (evento.max_acompanantes or 0)),
+            'alumnos_dan_disponibles': list(alumnos_dan_qs),
+            'alumnos_color_disponibles': list(alumnos_color_qs),
         })
         return context
 
@@ -732,7 +767,7 @@ class EventoInscritosView(LoginRequiredMixin, TemplateView):
 class EventoInscripcionManualView(LoginRequiredMixin, View):
     """
     Permite al Instructor del Dojo o Staff dar de alta manualmente una inscripción
-    (p. ej. alumnos menores sin cuenta, familiares o asistentes confirmados en el tatami).
+    seleccionando un alumno del Dojo (DAN o Color no inscrito aún) o un invitado externo.
     """
 
     def post(self, request, tipo, pk):
@@ -747,12 +782,71 @@ class EventoInscripcionManualView(LoginRequiredMixin, View):
             fk_filter = {'actividad': evento} if evento.es_actividad_general else {'tablon': evento}
             opciones_map = {opt.id: opt for opt in evento.opciones_evento.filter(activa=True)}
 
-            asistentes_limpios, errores = _parsear_asistentes_post(
+            alumno_dan_obj = None
+            alumno_color_obj = None
+            usuario_vinculado = None
+            dojo_origen = None
+            nombre_titular_resuelto = (request.POST.get('nombre_contacto') or "").strip()
+            errores = []
+
+            selector = (request.POST.get('alumno_selector') or "").strip()
+            if selector and selector != 'externo':
+                if selector.startswith('dan:') and selector[4:].isdigit():
+                    qs_dan = Alumno.objects.select_related('dojo', 'usuario').filter(
+                        pk=int(selector[4:]), activo=True
+                    )
+                    if not evento.es_actividad_general:
+                        qs_dan = qs_dan.filter(dojo=evento.dojo)
+                    alumno_dan_obj = qs_dan.first()
+                    if not alumno_dan_obj:
+                        errores.append("El alumno seleccionado no pertenece a este Dojo o no está activo.")
+                    else:
+                        nombre_titular_resuelto = f"{alumno_dan_obj.nombre} {alumno_dan_obj.apellidos}".strip()
+                        dojo_origen = alumno_dan_obj.dojo
+                        usuario_vinculado = alumno_dan_obj.usuario
+                elif selector.startswith('color:') and selector[6:].isdigit():
+                    qs_color = AlumnoColor.objects.select_related('dojo', 'usuario').filter(
+                        pk=int(selector[6:]), activo=True
+                    )
+                    if not evento.es_actividad_general:
+                        qs_color = qs_color.filter(dojo=evento.dojo)
+                    alumno_color_obj = qs_color.first()
+                    if not alumno_color_obj:
+                        errores.append("El alumno seleccionado no pertenece a este Dojo o no está activo.")
+                    else:
+                        nombre_titular_resuelto = f"{alumno_color_obj.nombre} {alumno_color_obj.apellidos}".strip()
+                        dojo_origen = alumno_color_obj.dojo
+                        usuario_vinculado = alumno_color_obj.usuario
+                else:
+                    errores.append("Selección de alumno no válida.")
+
+            # Verificar que el alumno seleccionado no esté ya inscrito (confirmado) en este evento
+            if not errores and (alumno_dan_obj or alumno_color_obj):
+                dup_q = Q()
+                if alumno_dan_obj:
+                    dup_q |= Q(alumno=alumno_dan_obj)
+                if alumno_color_obj:
+                    dup_q |= Q(alumno_color=alumno_color_obj)
+                if usuario_vinculado:
+                    dup_q |= Q(usuario=usuario_vinculado)
+                if EventoInscripcion.objects.filter(
+                    dup_q,
+                    estado=EventoInscripcion.ESTADO_CONFIRMADA,
+                    **fk_filter,
+                ).exists():
+                    errores.append(f"{nombre_titular_resuelto} ya está inscrito en este evento.")
+
+            asistentes_limpios, errores_asistentes = _parsear_asistentes_post(
                 request.POST,
                 evento,
                 opciones_map,
-                nombre_titular_default=(request.POST.get('nombre_contacto') or "").strip(),
+                nombre_titular_default=nombre_titular_resuelto,
             )
+            errores.extend(errores_asistentes)
+
+            # Si se seleccionó un alumno de la ficha, garantizar que el titular lleve su nombre oficial
+            if not errores and (alumno_dan_obj or alumno_color_obj) and asistentes_limpios:
+                asistentes_limpios[0]['nombre'] = nombre_titular_resuelto[:120]
 
             if not errores and evento.aforo_maximo is not None:
                 ocupadas = EventoAsistente.objects.filter(
@@ -770,31 +864,58 @@ class EventoInscripcionManualView(LoginRequiredMixin, View):
                     messages.error(request, err)
                 return redirect(redirect_url)
 
-            dojo_origen = None
-            if not evento.es_actividad_general:
-                dojo_origen = evento.dojo
-            else:
-                dojo_id = request.POST.get('dojo_origen')
-                if dojo_id and dojo_id.isdigit():
-                    dojo_origen = Dojo.objects.filter(pk=int(dojo_id)).first()
+            if dojo_origen is None:
+                if not evento.es_actividad_general:
+                    dojo_origen = evento.dojo
+                else:
+                    dojo_id = request.POST.get('dojo_origen')
+                    if dojo_id and dojo_id.isdigit():
+                        dojo_origen = Dojo.objects.filter(pk=int(dojo_id)).first()
 
             titular_nombre = (
-                (request.POST.get('nombre_contacto') or "").strip()
+                nombre_titular_resuelto
                 or asistentes_limpios[0]['nombre']
             )[:120]
             comentarios = (request.POST.get('comentarios') or "").strip()[:1000]
             pagado = request.POST.get('pagado') in ('on', 'true', '1')
 
-            inscripcion = EventoInscripcion.objects.create(
-                usuario=None,
-                dojo_origen=dojo_origen,
-                nombre_contacto=titular_nombre,
-                estado=EventoInscripcion.ESTADO_CONFIRMADA,
-                pagado=pagado,
-                comentarios=comentarios,
-                creada_manualmente=True,
-                **fk_filter,
-            )
+            # Si el usuario vinculado ya tenía una inscripción previa CANCELADA, la reactivamos
+            inscripcion_previa = None
+            if usuario_vinculado:
+                inscripcion_previa = EventoInscripcion.objects.filter(
+                    usuario=usuario_vinculado,
+                    **fk_filter,
+                ).first()
+
+            if inscripcion_previa is not None:
+                inscripcion = inscripcion_previa
+                inscripcion.alumno = alumno_dan_obj
+                inscripcion.alumno_color = alumno_color_obj
+                inscripcion.dojo_origen = dojo_origen
+                inscripcion.nombre_contacto = titular_nombre
+                inscripcion.estado = EventoInscripcion.ESTADO_CONFIRMADA
+                inscripcion.pagado = pagado
+                inscripcion.comentarios = comentarios
+                inscripcion.creada_manualmente = True
+                inscripcion.save(update_fields=[
+                    'alumno', 'alumno_color', 'dojo_origen', 'nombre_contacto',
+                    'estado', 'pagado', 'comentarios', 'creada_manualmente', 'actualizado_en',
+                ])
+                inscripcion.asistentes.all().delete()
+            else:
+                inscripcion = EventoInscripcion.objects.create(
+                    usuario=usuario_vinculado,
+                    alumno=alumno_dan_obj,
+                    alumno_color=alumno_color_obj,
+                    dojo_origen=dojo_origen,
+                    nombre_contacto=titular_nombre,
+                    estado=EventoInscripcion.ESTADO_CONFIRMADA,
+                    pagado=pagado,
+                    comentarios=comentarios,
+                    creada_manualmente=True,
+                    **fk_filter,
+                )
+
             EventoAsistente.objects.bulk_create([
                 EventoAsistente(
                     inscripcion=inscripcion,

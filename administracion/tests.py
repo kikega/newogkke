@@ -1162,6 +1162,98 @@ class AdministracionSecurityTests(TestCase):
         self.assertEqual(res_closed.status_code, 400)
         self.assertFalse(res_closed.json()['success'])
 
+        # 9. Inscripción manual desde el selector de alumnos del Dojo (excluye ya inscritos y ajenos)
+        from administracion.models import AlumnoColor, GradoKyu
+
+        grado_azul = GradoKyu.objects.first()
+        menor_dojo = AlumnoColor.objects.create(
+            nombre='Mateo',
+            apellidos='Kyu Local',
+            fecha_nacimiento=datetime.date(datetime.date.today().year - 12, 4, 1),
+            dojo=self.dojo,
+            grado_actual=grado_azul,
+            consentimiento_firmado=True,
+            fecha_firma_consentimiento=datetime.date.today(),
+            activo=True,
+        )
+        dan_sin_inscribir = Alumno.objects.create(
+            nombre='Elena',
+            apellidos='Dan Pendiente',
+            dojo=self.dojo,
+            instructor=False,
+            grado=2,
+            activo=True,
+        )
+        dan_otro_dojo = Alumno.objects.create(
+            nombre='Luis',
+            apellidos='Otro Dojo',
+            dojo=self.other_dojo,
+            instructor=False,
+            grado=1,
+            activo=True,
+        )
+
+        # Ampliar aforo y reabrir para probar el panel
+        comida_dojo.aforo_maximo = 10
+        comida_dojo.save(update_fields=['aforo_maximo'])
+
+        self.client.force_login(self.instructor_user)
+        panel_antes = self.client.get(inscritos_url)
+        self.assertEqual(panel_antes.status_code, 200)
+        dan_ids_antes = [a.id for a in panel_antes.context['alumnos_dan_disponibles']]
+        color_ids_antes = [a.id for a in panel_antes.context['alumnos_color_disponibles']]
+
+        # regular_alumno e instructor_alumno YA están inscritos -> NO deben aparecer
+        self.assertNotIn(self.regular_alumno.id, dan_ids_antes)
+        self.assertNotIn(self.instructor_alumno.id, dan_ids_antes)
+        # dan_otro_dojo pertenece a otro dojo -> NO debe aparecer
+        self.assertNotIn(dan_otro_dojo.id, dan_ids_antes)
+        # dan_sin_inscribir y menor_dojo SÍ deben aparecer
+        self.assertIn(dan_sin_inscribir.id, dan_ids_antes)
+        self.assertIn(menor_dojo.id, color_ids_antes)
+
+        manual_url = reverse('administracion:evento_inscripcion_manual', kwargs={'tipo': 'tablon', 'pk': comida_dojo.pk})
+
+        # Intento de inscribir a un alumno de OTRO dojo en el Tablon local -> rechazado
+        self.client.post(manual_url, {
+            'alumno_selector': f'dan:{dan_otro_dojo.id}',
+            'num_personas': '1',
+            'asistente_nombre': ['Luis Otro Dojo'],
+            'asistente_opcion': [str(menu_carne.id)],
+            'asistente_alergias': [''],
+        })
+        self.assertFalse(EventoInscripcion.objects.filter(tablon=comida_dojo, alumno=dan_otro_dojo).exists())
+
+        # Inscripción manual exitosa de menor_dojo (AlumnoColor) con 1 acompañante (padre/madre)
+        res_manual = self.client.post(manual_url, {
+            'alumno_selector': f'color:{menor_dojo.id}',
+            'num_personas': '2',
+            'asistente_nombre': ['Nombre Ignorado', 'Madre de Mateo'],
+            'asistente_opcion': [str(menu_carne.id), str(menu_carne.id)],
+            'asistente_alergias': ['', 'Sin lactosa'],
+            'pagado': 'on',
+        })
+        self.assertEqual(res_manual.status_code, 302)
+        ins_manual = EventoInscripcion.objects.get(tablon=comida_dojo, alumno_color=menor_dojo)
+        self.assertEqual(ins_manual.nombre_contacto, 'Mateo Kyu Local')
+        self.assertTrue(ins_manual.pagado)
+        self.assertEqual(ins_manual.asistentes.filter(es_titular=True).first().nombre, 'Mateo Kyu Local')
+
+        # Al recargar el panel, menor_dojo YA NO aparece en alumnos_color_disponibles
+        panel_despues = self.client.get(inscritos_url)
+        color_ids_despues = [a.id for a in panel_despues.context['alumnos_color_disponibles']]
+        self.assertNotIn(menor_dojo.id, color_ids_despues)
+
+        # Intentar inscribir manualmente de nuevo a menor_dojo -> bloqueado sin duplicados
+        self.client.post(manual_url, {
+            'alumno_selector': f'color:{menor_dojo.id}',
+            'num_personas': '1',
+            'asistente_nombre': ['Mateo Kyu Local'],
+            'asistente_opcion': [str(menu_carne.id)],
+            'asistente_alergias': [''],
+        })
+        self.assertEqual(EventoInscripcion.objects.filter(tablon=comida_dojo, alumno_color=menor_dojo).count(), 1)
+
 
 class LegalComplianceTests(TestCase):
     """Pruebas de cumplimiento LSSI-CE, RGPD, LOPDGDD, política de cookies y formulario de contacto."""
