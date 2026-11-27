@@ -526,6 +526,7 @@ class AdministracionSecurityTests(TestCase):
 
     def test_dojo_portal_routing_by_path_subdomain_and_custom_domain(self):
         """Verifica que el portal del Dojo responde por ruta /dojo/<slug>/, subdominio y dominio propio."""
+        base_domain = settings.DOJO_BASE_DOMAIN
         self.dojo.dominio_personalizado = "karatebudokan.es"
         self.dojo.color_primario = "#b91c1c"
         self.dojo.lema = "Camino de la mano vacía"
@@ -541,8 +542,8 @@ class AdministracionSecurityTests(TestCase):
         self.assertContains(public_res, 'data-dojo-theme="custom"')
         self.assertContains(public_res, '--dojo-accent: #b91c1c')
 
-        # 2. Acceso por subdominio automático (dojo-test.ogkke.es) en la raíz /
-        sub_res = self.client.get('/', HTTP_HOST='dojo-test.ogkke.es')
+        # 2. Acceso por subdominio automático (<slug>.<DOJO_BASE_DOMAIN>) en la raíz /
+        sub_res = self.client.get('/', HTTP_HOST=f'dojo-test.{base_domain}')
         self.assertEqual(sub_res.status_code, 200)
         self.assertTemplateUsed(sub_res, 'administracion/dojo_portal.html')
         self.assertEqual(sub_res.context['dojo'], self.dojo)
@@ -552,6 +553,40 @@ class AdministracionSecurityTests(TestCase):
         self.assertEqual(custom_res.status_code, 200)
         self.assertTemplateUsed(custom_res, 'administracion/dojo_portal.html')
         self.assertEqual(custom_res.context['dojo'], self.dojo)
+
+        # 4. Usuario Staff accediendo por subdominio personalizado bajo DOJO_BASE_DOMAIN
+        #    distinto al slug autogenerado (ej. fujiokakarateclub.<base_domain> vs slug fujioka-karate-club)
+        fujioka = Dojo.objects.create(
+            nombre="Fujioka Karate Club",
+            direccion="Calle Okinawa 10",
+            poblacion="Madrid",
+            provincia="Madrid",
+            codigo_postal="28010",
+            dominio_personalizado=f"fujiokakarateclub.{base_domain}",
+            sitio_activo=True,
+        )
+        self.assertEqual(fujioka.slug, "fujioka-karate-club")
+
+        self.client.force_login(self.staff_user)
+        staff_custom_sub_res = self.client.get('/', HTTP_HOST=f'fujiokakarateclub.{base_domain}')
+        self.assertEqual(staff_custom_sub_res.status_code, 200)
+        self.assertTemplateUsed(staff_custom_sub_res, 'administracion/dojo_portal.html')
+        self.assertEqual(staff_custom_sub_res.context['dojo'], fujioka)
+
+        # También mediante cabecera X-Forwarded-Host (proxy inverso)
+        staff_forwarded_res = self.client.get(
+            '/',
+            HTTP_HOST=base_domain,
+            HTTP_X_FORWARDED_HOST=f'fujiokakarateclub.{base_domain}',
+        )
+        self.assertEqual(staff_forwarded_res.status_code, 200)
+        self.assertTemplateUsed(staff_forwarded_res, 'administracion/dojo_portal.html')
+        self.assertEqual(staff_forwarded_res.context['dojo'], fujioka)
+
+        # Staff accediendo al host del Core Nacional sigue viendo el home general
+        staff_core_res = self.client.get('/', HTTP_HOST=base_domain)
+        self.assertEqual(staff_core_res.status_code, 200)
+        self.assertTemplateUsed(staff_core_res, 'administracion/home.html')
 
     def test_dojo_portal_configuration_authorization_and_update(self):
         """Verifica que solo el instructor titular del Dojo o el Staff pueden configurar su portal y dominio."""
@@ -586,14 +621,15 @@ class AdministracionSecurityTests(TestCase):
 
     def test_on_demand_tls_check_endpoint(self):
         """Verifica el endpoint /internal/tls-check/ para Caddy On-Demand TLS."""
+        base_domain = settings.DOJO_BASE_DOMAIN
         self.dojo.dominio_personalizado = "karatesakura.es"
         self.dojo.sitio_activo = True
         self.dojo.save()
 
         tls_url = reverse('tls_domain_check')
         self.assertEqual(self.client.get(tls_url).status_code, 400)
-        self.assertEqual(self.client.get(f"{tls_url}?domain=ogkke.es").status_code, 200)
-        self.assertEqual(self.client.get(f"{tls_url}?domain=dojo-test.ogkke.es").status_code, 200)
+        self.assertEqual(self.client.get(f"{tls_url}?domain={base_domain}").status_code, 200)
+        self.assertEqual(self.client.get(f"{tls_url}?domain=dojo-test.{base_domain}").status_code, 200)
         self.assertEqual(self.client.get(f"{tls_url}?domain=karatesakura.es").status_code, 200)
         self.assertEqual(self.client.get(f"{tls_url}?domain=desconocido.es").status_code, 403)
 

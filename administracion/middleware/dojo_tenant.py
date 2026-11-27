@@ -92,19 +92,34 @@ def is_core_host(clean_host):
 def resolve_dojo_from_host(raw_host):
     """
     Resuelve y devuelve la instancia de Dojo (con sitio_activo=True) correspondiente
-    a un subdominio (<slug>.<DOJO_BASE_DOMAIN> o <slug>.localhost) o a un dominio propio.
+    a un dominio propio (`dominio_personalizado`) o a un subdominio oficial
+    (`<slug>.<DOJO_BASE_DOMAIN>` o `<slug>.localhost`).
     Devuelve None si el host pertenece al Core Nacional o no coincide con ningún Dojo activo.
     """
     clean_host = extract_clean_host(raw_host)
     if not clean_host or is_core_host(clean_host):
         return None
 
+    normalized = normalizar_dominio(clean_host)
+    if not normalized:
+        return None
+
+    # 1. Prioridad a dominio personalizado exacto (incluye subdominios bajo DOJO_BASE_DOMAIN
+    #    cuyo nombre difiera del slug autogenerado, ej. fujiokakarateclub.egalvez.es).
+    dojo = Dojo.objects.filter(
+        dominio_personalizado__iexact=normalized,
+        sitio_activo=True,
+    ).first()
+    if dojo is not None:
+        return dojo
+
+    # 2. Subdominio oficial automático (<slug>.<DOJO_BASE_DOMAIN> o <slug>.localhost)
     base_domain = getattr(settings, "DOJO_BASE_DOMAIN", "ogkke.es").lower()
     subdomain_slug = None
 
     for suffix in (f".{base_domain}", ".localhost"):
-        if clean_host.endswith(suffix):
-            candidate = clean_host[: -len(suffix)]
+        if normalized.endswith(suffix):
+            candidate = normalized[: -len(suffix)]
             if candidate and candidate != "www" and "." not in candidate:
                 subdomain_slug = candidate
             break
@@ -112,14 +127,7 @@ def resolve_dojo_from_host(raw_host):
     if subdomain_slug:
         return Dojo.objects.filter(slug__iexact=subdomain_slug, sitio_activo=True).first()
 
-    normalized = normalizar_dominio(clean_host)
-    if not normalized:
-        return None
-
-    return Dojo.objects.filter(
-        dominio_personalizado__iexact=normalized,
-        sitio_activo=True,
-    ).first()
+    return None
 
 
 class DojoTenantMiddleware:
@@ -135,11 +143,20 @@ class DojoTenantMiddleware:
         if not isinstance(settings.ALLOWED_HOSTS, DynamicDojoAllowedHosts):
             settings.ALLOWED_HOSTS = DynamicDojoAllowedHosts(settings.ALLOWED_HOSTS)
 
-        raw_host = request.META.get("HTTP_X_FORWARDED_HOST") or request.META.get("HTTP_HOST", "")
-        if "," in raw_host:
-            raw_host = raw_host.split(",")[0].strip()
+        candidate_hosts = []
+        for header in ("HTTP_X_FORWARDED_HOST", "HTTP_HOST"):
+            raw = request.META.get(header, "")
+            if raw:
+                first_host = raw.split(",")[0].strip()
+                if first_host and first_host not in candidate_hosts:
+                    candidate_hosts.append(first_host)
 
-        dojo = resolve_dojo_from_host(raw_host)
+        dojo = None
+        for raw_host in candidate_hosts:
+            dojo = resolve_dojo_from_host(raw_host)
+            if dojo is not None:
+                break
+
         request.current_dojo = dojo
         request.is_dojo_host = dojo is not None
 
